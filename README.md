@@ -23,6 +23,7 @@ All five phases are built: the exposure map, the what-if drill, the wallet view,
 | **Contagion report** (`/report`, published at `/r/<id>`) | A public snapshot: where treasury money sits, the apps many treasuries share, concentration, who controls the contracts, the month's incidents. Publish freezes it under a permanent link with a ready-made post. |
 | **Demo** (`/demo`) | A six-step walkthrough with what to show and say on each screen. |
 | **Wallet view** (`/wallet/<address>`) | One wallet: its positions inside apps, every approval it has granted (confirmed live or revoked on-chain), and a fix list. |
+| **Docs** (`/docs`) | How Fault Lines works (screens, how each score is built, detection rules, data sources and cost, limits), and a directory of every protocol on the map with its website, audits, GitHub, X and DefiLlama links from DefiLlama's listing, beside our own security finding. |
 | **Watchlist** (`/watchlist`) | The wallets to watch, grouped by organisation. Add them by hand or import treasury wallets from DefiLlama's open-source adapters. |
 
 ### How it works

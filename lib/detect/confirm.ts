@@ -24,12 +24,19 @@ export function versionsClash(a: string, b: string): boolean {
   return !!va && !!vb && va !== vb;
 }
 
-export function sameProtocol(a: string, b: string): boolean {
-  if (versionsClash(a, b)) return false;
-  const x = baseName(a);
-  const y = baseName(b);
+/** A name reduced once for matching, so many comparisons don't repeat the regex work. */
+export interface NameKey { base: string; version: string | null }
+export const nameKey = (name: string): NameKey => ({ base: baseName(name), version: version(name) });
+
+export function sameKey(a: NameKey, b: NameKey): boolean {
+  if (a.version && b.version && a.version !== b.version) return false;
+  const x = a.base, y = b.base;
   if (x.length < 3 || y.length < 3) return false;
   return x === y || (Math.min(x.length, y.length) >= 5 && (x.startsWith(y) || y.startsWith(x)));
+}
+
+export function sameProtocol(a: string, b: string): boolean {
+  return sameKey(nameKey(a), nameKey(b));
 }
 
 /** Hacks of this app within `days` around `aroundMs`. */

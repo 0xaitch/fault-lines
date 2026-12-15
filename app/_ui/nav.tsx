@@ -8,7 +8,7 @@ type IconName = Parameters<typeof Icon>[0]["name"];
 const GROUPS: { label: string; links: { href: string; label: string; icon: IconName }[] }[] = [
   { label: "Monitor", links: [{ href: "/", label: "Today", icon: "sun" }, { href: "/map", label: "Exposure map", icon: "map" }, { href: "/alerts", label: "Alerts", icon: "bell" }] },
   { label: "Act", links: [{ href: "/protocols", label: "Protocol leads", icon: "shield" }, { href: "/pipeline", label: "Pipeline", icon: "kanban" }] },
-  { label: "Data", links: [{ href: "/watchlist", label: "Watchlist", icon: "list" }, { href: "/wallet", label: "Wallet lookup", icon: "wallet" }] },
+  { label: "Data", links: [{ href: "/watchlist", label: "Watchlist", icon: "list" }, { href: "/wallet", label: "Wallet lookup", icon: "wallet" }, { href: "/docs", label: "Docs", icon: "book" }] },
   { label: "Share", links: [{ href: "/report", label: "Report", icon: "file" }, { href: "/demo", label: "Demo script", icon: "play" }] },
 ];
 
@@ -39,14 +39,14 @@ export function Nav() {
   if (path.startsWith("/r/")) {
     return (
       <header className="pubbar">
-        <span className="logo"><LogoMark /> Fault Lines</span>
+        <span className="logo"><LogoMark /> <span>Fault <em>Lines</em></span></span>
         <span className="small muted">Built on the Zerion API</span>
       </header>
     );
   }
   return (
     <aside className="side">
-      <Link href="/" className="logo"><LogoMark /><span>Fault Lines<small>DeFi exposure radar</small></span></Link>
+      <Link href="/" className="logo"><LogoMark /><span>Fault <em>Lines</em><small>DeFi exposure radar</small></span></Link>
       <nav aria-label="Main" style={{ display: "contents" }}>
         {GROUPS.map((g) => (
           <div key={g.label} className="nav-group" role="group" aria-label={g.label}>

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { MapRow } from "@/lib/radar/types";
 import { ago, api, pct, usd } from "../_ui/client";
-import { Empty, Explain, fromControl, HealthBadge, Icon, PageHead, RiskBadge } from "../_ui/kit";
+import { Distribution, Empty, Explain, fromControl, HealthBadge, Icon, PageHead, RiskBadge } from "../_ui/kit";
 import { SampleBanner } from "../_ui/sample-banner";
 
 interface MapData {
@@ -13,6 +13,10 @@ interface MapData {
 }
 
 const INCIDENT = ["suspected", "confirmed"];
+const RISK_PARTS = [
+  { key: "high", label: "High risk", color: "var(--crit)" }, { key: "medium", label: "Medium", color: "var(--warn)" },
+  { key: "low", label: "Low", color: "var(--ok)" }, { key: "none", label: "Not rated", color: "var(--faint)" },
+];
 
 /** "124 of 300 Zerion requests left today (demo tier), resets in about 13 hours" */
 function quotaLine(q: NonNullable<MapData["quota"]>): string {
@@ -110,6 +114,15 @@ export default function MapPage() {
             <div><b>{usd(data.inAppsUsd)}</b><span>Inside DeFi apps{data.watchedUsd ? ` · ${pct(data.inAppsUsd / data.watchedUsd)}` : ""}</span></div>
             <div><b>{data.orgs}</b><span>Organisations · {data.wallets} wallets</span></div>
             <div><b>{data.scanned === data.wallets ? "All" : `${data.scanned} / ${data.wallets}`}</b><span>Scanned{data.oldest ? ` · oldest ${ago(data.oldest)}` : ""}</span></div>
+          </div>
+        )}
+
+        {data && all.length > 0 && (
+          <div className="panel">
+            <Distribution label="Money inside apps, by protocol risk" total={usd(data.inAppsUsd)} parts={RISK_PARTS.map((p) => {
+              const v = all.filter((r) => (data.security[r.dappId]?.label ?? "none") === p.key || (p.key === "none" && data.security[r.dappId]?.label === "unknown")).reduce((n, r) => n + r.valueUsd, 0);
+              return { ...p, value: v, shown: usd(v) };
+            })} />
           </div>
         )}
 

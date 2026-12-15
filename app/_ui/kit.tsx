@@ -76,6 +76,7 @@ export function Icon({ name, size = 16 }: { name: keyof typeof PATHS; size?: num
 }
 const PATHS = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+  book: <><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2V5Z" /><path d="M4 20a2 2 0 0 0 2 2h13v-4" /><path d="M9 7h6" /></>,
   map: <><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" /><path d="M9 4v14M15 6v14" /></>,
   bell: <><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></>,
   shield: <><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></>,
@@ -105,4 +106,37 @@ export function LogoMark() {
 /** Ignore row clicks that land on a control inside the row. */
 export function fromControl(e: { target: EventTarget }): boolean {
   return !!(e.target as HTMLElement).closest("a, button, input, select, textarea, label, summary");
+}
+
+/** A 0–100 score on a ring. The arc carries the tone; the number and caption stay in text colours. */
+export function Ring({ value, caption, tone = "var(--accent)", size = 112 }: { value: number | null; caption: string; tone?: string; size?: number }) {
+  const r = size / 2 - 6;
+  const c = 2 * Math.PI * r;
+  const v = value === null ? 0 : Math.max(0, Math.min(100, value));
+  return (
+    <div className="ring" style={{ width: size, height: size }} role="img" aria-label={`${caption}: ${value ?? "unknown"} out of 100`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line)" strokeWidth="4" />
+        {value !== null && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={tone} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} />}
+      </svg>
+      <div className="ring-val" aria-hidden><b>{value ?? "–"}</b><small>{caption}</small></div>
+    </div>
+  );
+}
+
+/** One row of segments, one per category, with a legend that names each and its value. */
+export function Distribution({ label, total, parts }: { label: string; total: string; parts: { key: string; label: string; value: number; shown: string; color: string }[] }) {
+  const sum = parts.reduce((n, p) => n + p.value, 0);
+  const shown = parts.filter((p) => p.value > 0);
+  return (
+    <div className="dist">
+      <div className="dist-head"><span>{label}</span><span>{total}</span></div>
+      <div className="dist-bar" aria-hidden>
+        {shown.map((p) => <i key={p.key} style={{ flexGrow: p.value / (sum || 1), background: p.color }} title={`${p.label}: ${p.shown}`} />)}
+      </div>
+      <div className="dist-legend">
+        {shown.map((p) => <span key={p.key} style={{ "--c": p.color } as React.CSSProperties}>{p.label} <em>{p.shown}</em></span>)}
+      </div>
+    </div>
+  );
 }

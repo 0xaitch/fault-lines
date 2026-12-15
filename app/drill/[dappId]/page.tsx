@@ -7,7 +7,7 @@ import { scoreExposure, type ScoreBreakdown } from "@/lib/radar/score";
 import type { CheckedApproval, Exposure } from "@/lib/radar/types";
 import type { ContractCandidate, ProtocolSecurity } from "@/lib/security/types";
 import { addrLink, ago, api, pct, short, txLink, usd } from "../../_ui/client";
-import { Empty, Explain, fromControl, Icon, PageHead, RiskBadge } from "../../_ui/kit";
+import { Distribution, Empty, Explain, fromControl, Icon, PageHead, RiskBadge, Ring } from "../../_ui/kit";
 import { SampleBanner } from "../../_ui/sample-banner";
 
 interface SecData { dappName: string; security: ProtocolSecurity | null; fresh: boolean; candidates?: ContractCandidate[]; opener: string | null; sample?: boolean }
@@ -251,10 +251,10 @@ function SecurityPanel({ sec, busy, error, extra, setExtra, onCheck, copied, onC
     <section id="security" className="panel flush" aria-labelledby="sec-h" style={{ marginTop: 24, scrollMarginTop: 80 }}>
       <div className="panel-head">
         <h2 id="sec-h" className="grow">Protocol security {s && <span className="count">checked {ago(s.checkedAt)}</span>}</h2>
-        {s && <RiskBadge label={s.label} risk={s.risk} partial={s.partial} />}
         <button className="btn small ghost" onClick={() => onCheck()} disabled={busy}>{busy ? "Checking…" : s ? "Check again" : "Check now"}</button>
       </div>
-      <div style={{ padding: "16px 20px" }}>
+      {s && <Verdict s={s} />}
+      <div style={{ padding: "16px 20px", borderTop: s ? "1px solid var(--line)" : undefined }}>
         {error && <p className="error" role="alert">{error}</p>}
         {!s && sec && <p className="muted" style={{ margin: 0 }}>Not checked yet{sec.candidates?.length ? `. ${sec.candidates.length} contract${sec.candidates.length > 1 ? "s" : ""} found to check.` : ". No contracts found yet: add one below, or rescan to pick up pool addresses."}</p>}
         {s && (
@@ -332,5 +332,53 @@ function SecurityPanel({ sec, busy, error, extra, setExtra, onCheck, copied, onC
         </details>
       )}
     </section>
+  );
+}
+
+const VERDICT_TONE: Record<string, { cls: string; color: string }> = {
+  high: { cls: "bad", color: "var(--crit)" }, medium: { cls: "mid", color: "var(--warn)" }, low: { cls: "ok", color: "var(--ok)" }, unknown: { cls: "", color: "var(--faint)" },
+};
+// who controls upgrades, riskiest first; tones follow the status palette
+const CONTROL_PARTS: { kind: string; label: string; color: string }[] = [
+  { kind: "key", label: "Single key", color: "var(--crit)" }, { kind: "multisig", label: "Multisig", color: "var(--warn)" },
+  { kind: "contract", label: "Unidentified", color: "var(--faint)" }, { kind: "unknown", label: "Unreadable", color: "var(--faint)" },
+  { kind: "timelock", label: "Timelock", color: "var(--info)" }, { kind: "governance", label: "Governance", color: "var(--info)" },
+  { kind: "fixed", label: "Not upgradeable", color: "var(--ok)" },
+];
+
+/** The protocol's verdict at a glance: score ring, verdict line, contracts by control, key facts. */
+function Verdict({ s }: { s: ProtocolSecurity }) {
+  const t = VERDICT_TONE[s.label] ?? VERDICT_TONE.unknown;
+  const worst = s.factors.find((f) => f.key === "control");
+  const upgrades = s.contracts.reduce((n, c) => n + (c.upgrades?.length ?? 0), 0);
+  const chains = [...new Set(s.contracts.map((c) => c.chain))];
+  const partial = s.partial ?? s.contracts.length === 0;
+  const summary = partial
+    ? "No contracts could be read, so this is an estimate from audits, age and past hacks."
+    : worst?.note ? `Worst control: ${worst.note}.` : "";
+  return (
+    <div className="verdict">
+      <div className="verdict-main">
+        <Ring value={s.risk} caption="risk" tone={t.color} />
+        <div>
+          <p className="verdict-label">Protocol verdict{partial ? " · estimate" : ""}</p>
+          <p className={`verdict-title ${t.cls}`}>{s.label === "unknown" ? "Not enough data" : `${s.label.charAt(0).toUpperCase()}${s.label.slice(1)} risk`}</p>
+          <p className="small muted" style={{ margin: 0 }}>{summary}</p>
+        </div>
+        {s.contracts.length > 0 && (
+          <Distribution label="Contracts by who can upgrade them" total={`${s.contracts.length} read`}
+            parts={CONTROL_PARTS.map((p) => { const n = s.contracts.filter((c) => c.control.kind === p.kind).length; return { key: p.kind, label: p.label, value: n, shown: String(n), color: p.color }; })} />
+        )}
+      </div>
+      <dl className="verdict-side kv">
+        <dt>Contracts read</dt><dd>{s.contracts.length}</dd>
+        <dt>Chains</dt><dd>{chains.length ? chains.join(", ") : "–"}</dd>
+        <dt>Upgrades seen</dt><dd>{s.contracts.length ? upgrades : "–"}</dd>
+        <dt>Audits listed</dt><dd>{s.llama?.audits ?? "–"}</dd>
+        <dt>Past hacks</dt><dd style={s.hacks.length ? { color: "var(--crit)" } : undefined}>{s.hacks.length}</dd>
+        <dt>Listed since</dt><dd>{s.llama?.listedAt ? new Date(s.llama.listedAt).getFullYear() : "–"}</dd>
+        <dt>Checked</dt><dd>{ago(s.checkedAt)}</dd>
+      </dl>
+    </div>
   );
 }
