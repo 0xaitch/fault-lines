@@ -6,7 +6,7 @@ The name: a fault line is where the ground cracks first. Fault Lines maps where 
 
 Wallets and explorers answer "what does this wallet hold?". Fault Lines answers the inverted question across many wallets at once: pick any app and see everyone on your list who is exposed to it, ranked by how much they stand to lose, with the approvals they could still be drained through. It's built on the [Zerion API](https://developers.zerion.io).
 
-Phases 1 and 2 are built: the exposure map, the what-if drill, the wallet view, and hack detection with alerts. The protocol security layer and the BD pipeline come in later phases (see [Roadmap](#roadmap)).
+Phases 1 to 3 are built: the exposure map, the what-if drill, the wallet view, hack detection with alerts, and the protocol security layer with protocol leads. The BD pipeline and the public showcase come in later phases (see [Roadmap](#roadmap)).
 
 ---
 
@@ -17,6 +17,7 @@ Phases 1 and 2 are built: the exposure map, the what-if drill, the wallet view, 
 | **Exposure map** (`/`) | Where does the watched money sit, app by app, and which organisation has the largest share of its own money in each? |
 | **What-if drill** (`/drill/<app>`) | If this app were drained right now, who on the list is hurt, how badly, and who still has live approvals to it? Ranked, with a score breakdown and a first message for each. |
 | **Alerts** (`/alerts`) | Is an app on the map being exploited right now? Price and peg checks on each app's tokens, confirmed against DefiLlama's hack list, each alert linking to an incident drill. |
+| **Protocol leads** (`/protocols`) | Which protocols put other teams' money at risk (a single key that can swap the code, a fresh upgrade, no audits, past hacks), ranked by that risk weighted by the watched money inside, each with a first message to the protocol's team. |
 | **Wallet view** (`/wallet/<address>`) | One wallet: its positions inside apps, every approval it has granted (confirmed live or revoked on-chain), and a fix list. |
 | **Watchlist** (`/watchlist`) | The wallets to watch, grouped by organisation. Add them by hand or import treasury wallets from DefiLlama's open-source adapters. |
 
@@ -50,12 +51,30 @@ Watched tokens ──► Zerion day chart (5-min prices) ──► assess agains
 
 Runs closer together than `DETECT_INTERVAL_MINUTES` (default 60) are skipped unless forced with **Check now**, so a scheduler can call every 15 minutes while the quota decides the real pace.
 
+### Security layer (Phase 3)
+
+```
+Contracts of an app ──► proxy? implementation? ──► who can upgrade it ──► upgrade history ──► + DefiLlama ──► risk 0–100
+Zerion pool_address        RPC storage slots          ProxyAdmin → owner →     Blockscout logs      audits, age,     (shown factor
+on positions, approved     + Blockscout               key / Safe / timelock /                       past hacks        by factor)
+spenders, or by hand                                   governor
+```
+
+1. **Find the contracts.** Where watched money sits: Zerion gives each position's `pool_address`. Plus the spenders wallets approved through the app (from Zerion's decoded approvals), plus any added by hand on the drill. Up to 6 per app, on the 10 chains we can read.
+2. **Proxy or not.** The EIP-1967 and older ZeppelinOS storage slots, and Blockscout's proxy detection, say whether the code can be swapped. Clones and contracts without a standard proxy count as not upgradeable.
+3. **Who can upgrade.** The admin is followed (admin slot, beacon, Aave-style `ADDRESSES_PROVIDER()`, `owner()`, `admin()`) until it is a plain key, a Safe (threshold and owners), a timelock (its delay), a governor or Aragon DAO, or contracts that own each other (a governance loop).
+4. **Upgrade history** comes from Blockscout's logs (`Upgraded` events), since public RPC nodes only keep about a day.
+5. **Track record** from DefiLlama: audits listed, time since listing, and the protocol's past hacks.
+6. **Risk** is 0–100: who can change the code 35, past hacks 20, recent upgrades 15, audits 15, time live 10, verified source 5. What can't be read is left out and the rest scaled up. With no contracts read, the score rests on track record alone and is marked so. The risk also fills the protocol-security part of the fit score in drills.
+
+Checks are kept for 7 days. They cost no Zerion requests. **Check protocol security** on the map checks the top 20 apps, and each drill has a **Check now** button.
+
 ### Zerion endpoints used
 
 | Endpoint | Used for |
 |---|---|
 | `GET /v1/wallets/{address}/portfolio` | Each wallet's total value, for share of their money |
-| `GET /v1/wallets/{address}/positions/?filter[positions]=only_complex` | Positions inside apps, labelled by app: the map and the drill |
+| `GET /v1/wallets/{address}/positions/?filter[positions]=only_complex` | Positions inside apps, labelled by app: the map and the drill. Each position's `pool_address` is the contract the security layer checks |
 | `GET /v1/wallets/{address}/positions/?filter[positions]=only_simple` | Token prices and balances, to value what an approval can pull |
 | `GET /v1/wallets/{address}/transactions/?filter[operation_types]=approve` | Decoded approvals: token, spender, and the app they were given through |
 | `GET /v1/fungibles/{id}/charts/day` | Five-minute prices for the last day: detection, and the sparklines on alerts |
@@ -105,6 +124,9 @@ Set `ZERION_API_KEY`, the two Supabase variables and `FAULT_LINES_TOKEN` in the 
 - **Zerion's demo key** allows 1 request a second and 300 a day, of which only **75 can be app positions**. A scan uses one of those 75 per wallet (plus one ordinary request), so a demo key scans about 75 wallets a day. Scans are cached for a day, the client spaces requests to the per-second limit Zerion reports, and when a daily cap is used up it stops at once and says when it resets. The map shows what's left. Drills and the wallet view use ordinary requests. One IP can also serve at most 3 free organisations a day, which shared hosting IPs can hit.
 - **Detection costs (watched tokens + 1) Zerion requests per run**, from the ordinary allowance, not the app-positions one. With 4 tokens and one check an hour that's 120 of the demo key's 300 a day, which leaves room for drills but not for many more tokens; raise `DETECT_INTERVAL_MINUTES` or watch fewer. The Alerts page shows the daily cost.
 - **Detection sees price, not contracts.** A drain that doesn't move a token's price (a small theft, or an app without a liquid token) only shows up when DefiLlama lists it, usually hours later. Thresholds are in `lib/detect/assess.ts`. One token address is watched for one app at a time.
+- **Contracts come from scans.** Pool addresses are kept from 15 Dec 2026, so scans made before then don't have them; apps fill in as wallets are rescanned, or by adding a contract on the drill. Until then an app's risk rests on its track record and says so.
+- **Upgrade control covers the standard patterns** (EIP-1967, beacons, ZeppelinOS, UUPS and Aave-style proxies; Safe, OpenZeppelin and Compound timelocks, Governor and Aragon). Custom upgrade schemes show as "contract we couldn't identify" or "upgrader not readable", never as safe. Upgrade history needs Blockscout, which covers Ethereum, Base, Arbitrum, Optimism, Gnosis, Polygon and Scroll.
+- **DefiLlama matching is by name** within a protocol family, keeping versions apart ("Aave V3" is not "Aave V4"). A protocol listed under a different name may be missed.
 - **Data rights:** check Zerion's developer terms before showing Zerion data to people outside your team.
 
 ---
@@ -113,7 +135,7 @@ Set `ZERION_API_KEY`, the two Supabase variables and `FAULT_LINES_TOKEN` in the 
 
 - [x] **Phase 1, Zerion core:** watchlist, scan, exposure map, what-if drill, live approval checks, wallet view, scoring, first messages
 - [x] **Phase 2, detection:** price and peg checks (Zerion price charts against ETH), suspected alerts, confirmation from DefiLlama's hack list, alerts page, map health column, incident drills, a Supabase scheduler (SlowMist as a second confirmation source is still to do)
-- [ ] **Phase 3, security layer:** who can upgrade each protocol (key, multisig, timelock), recent upgrades, audits and track record; a risk column on the map and protocol leads
+- [x] **Phase 3, security layer:** who can upgrade each protocol (key, multisig, timelock, governance), recent upgrades, audits and track record; a risk column on the map, a security panel in the drill, and protocol leads
 - [ ] **Phase 4, BD layer:** pipeline board, reply tracking per incident, Zerion webhooks for follow-up nudges
 - [ ] **Phase 5, showcase:** public contagion report, demo, Zerion pitch
 

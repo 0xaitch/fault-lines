@@ -6,9 +6,11 @@ import { ago, api, pct, usd } from "./_ui/client";
 import { SampleBanner } from "./_ui/sample-banner";
 
 interface MapData {
-  rows: MapRow[]; health: Record<string, { level: string; note: string }>; wallets: number; orgs: number; scanned: number; watchedUsd: number; inAppsUsd: number; oldest: string | null; sample: boolean;
+  rows: MapRow[]; health: Record<string, { level: string; note: string }>; security: Record<string, { risk: number | null; label: string; partial: boolean; checkedAt: string }>; wallets: number; orgs: number; scanned: number; watchedUsd: number; inAppsUsd: number; oldest: string | null; sample: boolean;
   quota: { tier: string | null; dayLimit: number | null; dayRemaining: number | null; advancedLimit: number | null; advancedRemaining: number | null; resetsInSec: number | null; seenAt: string } | null;
 }
+
+const RISK: Record<string, string> = { high: "tag bad", medium: "tag mid", low: "tag ok", unknown: "tag" };
 
 const HEALTH: Record<string, { label: string; cls: string }> = {
   ok: { label: "steady", cls: "tag ok" }, watch: { label: "watch", cls: "tag mid" },
@@ -28,6 +30,7 @@ export default function MapPage() {
   const [error, setError] = useState("");
   const [scan, setScan] = useState<{ done: number; total: number; failed: number } | null>(null);
   const [filter, setFilter] = useState("");
+  const [sec, setSec] = useState<{ done: number; total: number } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -63,6 +66,25 @@ export default function MapPage() {
     await load();
   }
 
+  // check protocol security for the top apps, two at a time, until none are due
+  async function runSecurity() {
+    setError("");
+    let done = 0;
+    setSec({ done: 0, total: 0 });
+    try {
+      for (;;) {
+        const r: { checked: unknown[]; remaining: number } = await api("/api/security/run", { method: "POST", body: { top: 20, size: 2 } });
+        done += r.checked.length;
+        setSec({ done, total: done + r.remaining });
+        if (!r.checked.length || r.remaining === 0) break;
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setSec(null);
+    await load();
+  }
+
   const rows = (data?.rows ?? []).filter((r) => !filter || r.dappName.toLowerCase().includes(filter.toLowerCase()));
 
   return (
@@ -85,6 +107,7 @@ export default function MapPage() {
         <div className="row" style={{ marginBottom: 16 }}>
           <button className="btn" onClick={() => runScan(false)} disabled={!!scan || !data?.wallets}>Scan watchlist</button>
           <button className="btn ghost" onClick={() => runScan(true)} disabled={!!scan || !data?.wallets}>Rescan everything</button>
+          <button className="btn ghost" onClick={runSecurity} disabled={!!sec || !!scan || !data?.rows.length}>{sec ? `Checking security ${sec.done}${sec.total ? ` of ${sec.total}` : ""}…` : "Check protocol security"}</button>
           <span className="small muted">Scans are cached for a day. A scan reads each wallet&apos;s total and its positions inside apps from Zerion.</span>
         </div>
         {data?.quota && <p className="small muted">{quotaLine(data.quota)}</p>}
@@ -118,12 +141,13 @@ export default function MapPage() {
             ) : (
               <div className="scroll">
                 <table className="stack">
-                  <thead><tr><th>App</th><th>Health</th><th>Watched money</th><th>Wallets</th><th>Biggest share</th><th>Chains</th><th /></tr></thead>
+                  <thead><tr><th>App</th><th>Health</th><th>Protocol risk</th><th>Watched money</th><th>Wallets</th><th>Biggest share</th><th>Chains</th><th /></tr></thead>
                   <tbody>
                     {rows.map((r) => (
                       <tr key={r.dappId}>
                         <td><b>{r.dappName}</b></td>
                         <td data-l="Health">{data.health[r.dappId] ? <Link href="/alerts" className={HEALTH[data.health[r.dappId].level]?.cls ?? "tag"} title={data.health[r.dappId].note} style={{ textDecoration: "none" }}>{HEALTH[data.health[r.dappId].level]?.label ?? data.health[r.dappId].level}</Link> : <span className="muted small">not watched</span>}</td>
+                        <td data-l="Protocol risk">{data.security[r.dappId] ? <Link href={`/drill/${encodeURIComponent(r.dappId)}#security`} className={RISK[data.security[r.dappId].label]} style={{ textDecoration: "none" }}>{data.security[r.dappId].label}{data.security[r.dappId].risk !== null ? ` · ${data.security[r.dappId].risk}` : ""}</Link> : <span className="muted small">not checked</span>}{data.security[r.dappId]?.partial && data.security[r.dappId].risk !== null && <div className="small muted">track record only</div>}</td>
                         <td className="n" data-l="Watched money">{usd(r.valueUsd)}</td>
                         <td className="n" data-l="Wallets">{r.wallets} <span className="muted small">· {r.orgs} org{r.orgs > 1 ? "s" : ""}</span></td>
                         <td data-l="Biggest share">{r.top ? <>{r.top.org} <span className={r.top.share >= 0.2 ? "tag bad" : "tag"}>{pct(r.top.share)}</span></> : "–"}</td>
@@ -135,7 +159,7 @@ export default function MapPage() {
                 </table>
               </div>
             )}
-            <p className="small muted" style={{ marginTop: 10 }}>Biggest share: the organisation with the largest part of its own watched money in that app. Loans are left out, since debt isn&apos;t money at risk. Health comes from the price checks and hack list on the <Link href="/alerts">Alerts</Link> page.</p>
+            <p className="small muted" style={{ marginTop: 10 }}>Biggest share: the organisation with the largest part of its own watched money in that app. Loans are left out, since debt isn&apos;t money at risk. Health comes from the price checks and hack list on the <Link href="/alerts">Alerts</Link> page. Protocol risk (0–100) comes from who can upgrade the app&apos;s contracts, recent upgrades, audits and past hacks; checking it uses no Zerion requests.</p>
           </div>
         )}
       </main>

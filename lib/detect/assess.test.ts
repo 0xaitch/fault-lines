@@ -63,6 +63,8 @@ describe("matching the hack list", () => {
     expect(sameProtocol("Morpho Blue", "Morpho")).toBe(true);
     expect(sameProtocol("Uniswap", "Unicly")).toBe(false);
     expect(sameProtocol("DX", "DX")).toBe(false);
+    expect(sameProtocol("Aave V3", "Aave V4")).toBe(false);
+    expect(sameProtocol("Aave V3", "AAVE")).toBe(true);
   });
   it("matches within the window, preferring the DefiLlama id", () => {
     const day = 86400;

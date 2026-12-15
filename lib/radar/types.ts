@@ -16,6 +16,7 @@ export interface Holding {
   quantity: number;
   price: number;
   valueUsd: number;
+  poolAddress?: string | null;  // contract the position sits in (Zerion's pool_address), when given
 }
 
 /** Cached scan of one wallet: what it holds inside apps, and its total. */

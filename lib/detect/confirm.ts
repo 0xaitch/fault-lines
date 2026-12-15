@@ -16,7 +16,16 @@ export function baseName(name: string): string {
     .join("");
 }
 
+const version = (name: string) => name.toLowerCase().match(/\bv(\d+)\b/)?.[1] ?? null;
+
+/** "Aave V3" and "Aave V4" are different deployments; "Aave V3" and "Aave" may be the same. */
+export function versionsClash(a: string, b: string): boolean {
+  const va = version(a), vb = version(b);
+  return !!va && !!vb && va !== vb;
+}
+
 export function sameProtocol(a: string, b: string): boolean {
+  if (versionsClash(a, b)) return false;
   const x = baseName(a);
   const y = baseName(b);
   if (x.length < 3 || y.length < 3) return false;

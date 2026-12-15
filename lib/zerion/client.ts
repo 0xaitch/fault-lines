@@ -148,6 +148,7 @@ interface ZPosition {
     quantity: { float: number };
     fungible_info: ZFungible;
     application_metadata?: { name?: string } | null;
+    pool_address?: string | null;
     flags?: { is_trash?: boolean };
   };
   relationships: {
@@ -193,6 +194,7 @@ export function toHolding(p: ZPosition): Holding {
     quantity: a.quantity.float,
     price: a.price ?? 0,
     valueUsd: a.value ?? 0,
+    poolAddress: /^0x[0-9a-fA-F]{40}$/.test(a.pool_address ?? "") ? a.pool_address!.toLowerCase() : null,
   };
 }
 

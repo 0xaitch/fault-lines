@@ -1,5 +1,6 @@
 import { failure } from "@/lib/guard";
 import { allAlerts, latestChecks } from "@/lib/detect/run";
+import { allSecurity } from "@/lib/security/service";
 import { buildMap } from "@/lib/radar/exposure";
 import { cachedSnapshots, isSample, watchlist } from "@/lib/radar/service";
 import { lastQuota } from "@/lib/zerion/client";
@@ -21,6 +22,8 @@ export async function GET() {
     for (const a of alerts.filter((x) => (x.status === "suspected" || x.status === "confirmed") && Date.now() - Date.parse(x.createdAt) < 7 * 86400_000)) {
       if (health[a.dappId]?.level !== "confirmed") health[a.dappId] = { level: a.status, note: a.reason };
     }
+    const security: Record<string, { risk: number | null; label: string; partial: boolean; checkedAt: string }> = {};
+    for (const s of await allSecurity()) security[s.dappId] = { risk: s.risk, label: s.label, partial: s.partial ?? s.contracts.length === 0, checkedAt: s.checkedAt };
     const oldest = [...snaps.values()].reduce<string | null>((o, s) => (!o || s.fetchedAt < o ? s.fetchedAt : o), null);
     return Response.json({
       rows,
@@ -33,6 +36,7 @@ export async function GET() {
       sample: isSample(),
       quota: await lastQuota(),
       health,
+      security,
     });
   } catch (err) {
     return failure("map", err);

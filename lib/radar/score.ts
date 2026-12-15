@@ -1,13 +1,13 @@
 /**
  * Fit score, 0–100, for an exposed organisation in a drill. Plain arithmetic, so every point can be
- * explained. Weights follow the blueprint; protocol security arrives in Phase 3, so until then its
- * weight is left out and the rest are scaled up to fill 100.
+ * explained. Weights follow the blueprint. Factors that couldn't be measured (protocol security
+ * before the app is checked) are left out and the rest are scaled up to fill 100.
  */
 import type { CheckedApproval, Exposure, PositionType } from "./types";
 
 export const WEIGHTS = {
   approvals: 25,   // open approvals still live (money that can still be drained)
-  security: 25,    // how likely the protocol is to break (Phase 3: not measured yet)
+  security: 25,    // how likely the protocol is to break (Phase 3 risk, 0-100)
   share: 20,       // share of their own money inside the app
   dollars: 15,     // dollar size of the exposure
   path: 5,         // locked inside the app vs. merely holding a token
@@ -29,14 +29,14 @@ export interface ScoreBreakdown {
 
 const usd = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`);
 
-export function scoreExposure(e: Exposure, approvals: CheckedApproval[] | null): ScoreBreakdown {
+export function scoreExposure(e: Exposure, approvals: CheckedApproval[] | null, security: { risk: number | null; label: string } | null = null): ScoreBreakdown {
   const live = (approvals ?? []).filter((a) => a.status === "live");
   const atRiskUsd = live.reduce((n, a) => n + a.atRiskUsd, 0);
   const raw: Record<Factor, { value: number | null; note: string }> = {
     approvals: approvals === null
       ? { value: null, note: "not checked yet" }
       : { value: live.length ? Math.max(0.5, logScale(atRiskUsd, 1e3, 1e6)) : 0, note: live.length ? `${live.length} live, ${usd(atRiskUsd)} drainable` : "none live" },
-    security: { value: null, note: "protocol security arrives in Phase 3" },
+    security: security?.risk == null ? { value: null, note: "protocol not checked yet" } : { value: security.risk / 100, note: `${security.label} protocol risk (${security.risk}/100)` },
     share: { value: Math.min(1, e.share / 0.25), note: `${Math.round(e.share * 100)}% of their money` },
     dollars: { value: logScale(e.exposedUsd, 1e4, 1e7), note: usd(e.exposedUsd) },
     path: { value: Math.max(0, ...e.types.map((t) => PATH[t])), note: e.types.join(", ") },
