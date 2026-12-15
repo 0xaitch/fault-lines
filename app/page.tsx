@@ -1,0 +1,128 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import type { MapRow } from "@/lib/radar/types";
+import { ago, api, pct, usd } from "./_ui/client";
+import { SampleBanner } from "./_ui/sample-banner";
+
+interface MapData {
+  rows: MapRow[]; wallets: number; orgs: number; scanned: number; watchedUsd: number; inAppsUsd: number; oldest: string | null; sample: boolean;
+}
+
+export default function MapPage() {
+  const [data, setData] = useState<MapData | null>(null);
+  const [error, setError] = useState("");
+  const [scan, setScan] = useState<{ done: number; total: number; failed: number } | null>(null);
+  const [filter, setFilter] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api<MapData>("/api/map"));
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
+  useEffect(() => {
+    let live = true;
+    api<MapData>("/api/map").then((d) => live && setData(d), (e: Error) => live && setError(e.message));
+    return () => { live = false; };
+  }, []);
+
+  async function runScan(force: boolean) {
+    setError("");
+    let offset: number | null = 0;
+    let failed = 0;
+    setScan({ done: 0, total: data?.wallets ?? 0, failed: 0 });
+    try {
+      while (offset !== null) {
+        const r: { next: number | null; total: number; errors: unknown[] } = await api("/api/scan", { method: "POST", body: { offset, size: 5, force } });
+        failed += r.errors.length;
+        const done: number = r.next ?? r.total;
+        setScan({ done, total: r.total, failed });
+        offset = r.next;
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setScan(null);
+    await load();
+  }
+
+  const rows = (data?.rows ?? []).filter((r) => !filter || r.dappName.toLowerCase().includes(filter.toLowerCase()));
+
+  return (
+    <>
+      <SampleBanner show={!!data?.sample} />
+      <main>
+        <h1>Exposure map</h1>
+        <p className="lede">Where the money on your watchlist sits, app by app. Pick any app and drill: who would be hurt if it broke right now, and who can still be drained.</p>
+
+        {data && (
+          <div className="stats">
+            <div><b>{usd(data.watchedUsd)}</b><span>watched</span></div>
+            <div><b>{usd(data.inAppsUsd)}</b><span>inside apps</span></div>
+            <div><b>{data.orgs}</b><span>organisations</span></div>
+            <div><b>{data.scanned} / {data.wallets}</b><span>wallets scanned</span></div>
+            <div><b>{data.oldest ? ago(data.oldest) : "never"}</b><span>oldest scan</span></div>
+          </div>
+        )}
+
+        <div className="row" style={{ marginBottom: 16 }}>
+          <button className="btn" onClick={() => runScan(false)} disabled={!!scan || !data?.wallets}>Scan watchlist</button>
+          <button className="btn ghost" onClick={() => runScan(true)} disabled={!!scan || !data?.wallets}>Rescan everything</button>
+          <span className="small muted">Scans are cached for a day. A scan reads each wallet&apos;s total and its positions inside apps from Zerion.</span>
+        </div>
+        {scan && (
+          <div role="status" aria-live="polite">
+            <div className="progress"><i style={{ width: `${scan.total ? (scan.done / scan.total) * 100 : 0}%` }} /></div>
+            <p className="small">Scanned {scan.done} of {scan.total} wallets{scan.failed ? `, ${scan.failed} failed (see server log)` : ""}.</p>
+          </div>
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
+
+        {data && !data.wallets && (
+          <div className="panel empty">
+            <h2>Your watchlist is empty</h2>
+            <p className="muted" style={{ margin: "0 auto 14px" }}>Add treasury wallets by hand, or import the ones DefiLlama tracks.</p>
+            <Link className="btn" href="/watchlist">Set up the watchlist</Link>
+          </div>
+        )}
+
+        {data && data.wallets > 0 && (
+          <div className="panel">
+            <div className="row" style={{ marginBottom: 10 }}>
+              <h2 className="grow" style={{ margin: 0 }}>Apps by watched money</h2>
+              <div style={{ width: 260 }}>
+                <label htmlFor="filter" className="small muted" style={{ fontWeight: 400 }}>Filter apps</label>
+                <input id="filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Aave, Morpho…" />
+              </div>
+            </div>
+            {rows.length === 0 ? (
+              <p className="muted">{data.scanned ? "No app positions found in the scanned wallets." : "Nothing scanned yet. Run a scan to fill the map."}</p>
+            ) : (
+              <div className="scroll">
+                <table className="stack">
+                  <thead><tr><th>App</th><th>Watched money</th><th>Wallets</th><th>Biggest share</th><th>Chains</th><th /></tr></thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.dappId}>
+                        <td><b>{r.dappName}</b></td>
+                        <td className="n" data-l="Watched money">{usd(r.valueUsd)}</td>
+                        <td className="n" data-l="Wallets">{r.wallets} <span className="muted small">· {r.orgs} org{r.orgs > 1 ? "s" : ""}</span></td>
+                        <td data-l="Biggest share">{r.top ? <>{r.top.org} <span className={r.top.share >= 0.2 ? "tag bad" : "tag"}>{pct(r.top.share)}</span></> : "–"}</td>
+                        <td className="small muted" data-l="Chains">{r.chains.join(", ")}</td>
+                        <td><Link className="btn small" href={`/drill/${encodeURIComponent(r.dappId)}`}>What-if drill</Link></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="small muted" style={{ marginTop: 10 }}>Biggest share: the organisation with the largest part of its own watched money in that app. Loans are left out, since debt isn&apos;t money at risk.</p>
+          </div>
+        )}
+      </main>
+    </>
+  );
+}

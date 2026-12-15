@@ -1,0 +1,131 @@
+/**
+ * Storage for the watchlist and cached scans. Supabase when SUPABASE_URL and
+ * SUPABASE_SERVICE_ROLE_KEY are set (tables in supabase/migrations/0001_radar.sql), otherwise JSON
+ * files in .data/ (local development only: Vercel's disk doesn't persist).
+ */
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import type { WatchEntry, WatchKind } from "@/lib/radar/types";
+
+let db: SupabaseClient | null | undefined;
+function supabase(): SupabaseClient | null {
+  if (db !== undefined) return db;
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  db = url && key ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+  return db;
+}
+
+export const storageKind = () => (supabase() ? "supabase" : "local files");
+
+/* ---------------- local files ---------------- */
+
+const DIR = path.join(process.cwd(), ".data");
+async function readJson<T>(file: string, fallback: T): Promise<T> {
+  try {
+    return JSON.parse(await fs.readFile(path.join(DIR, file), "utf8")) as T;
+  } catch {
+    return fallback;
+  }
+}
+let writing = Promise.resolve();
+function writeJson(file: string, data: unknown): Promise<void> {
+  // serialise writes so concurrent requests can't interleave a file
+  writing = writing.then(async () => {
+    await fs.mkdir(DIR, { recursive: true });
+    await fs.writeFile(path.join(DIR, file), JSON.stringify(data));
+  });
+  return writing;
+}
+
+/* ---------------- watchlist ---------------- */
+
+interface Row { id: string; org: string; address: string; kind: WatchKind; source: string; created_at: string }
+const fromRow = (r: Row): WatchEntry => ({ id: r.id, org: r.org, address: r.address, kind: r.kind, source: r.source, createdAt: r.created_at });
+
+export async function listWatch(): Promise<WatchEntry[]> {
+  const s = supabase();
+  if (s) {
+    const { data, error } = await s.from("radar_watchlist").select("*").order("org").limit(5000);
+    if (error) throw new Error(`watchlist read failed: ${error.message}`);
+    return (data as Row[]).map(fromRow);
+  }
+  return readJson<WatchEntry[]>("watchlist.json", []);
+}
+
+/** Adds entries, skipping addresses already watched. Returns how many were new. */
+export async function addWatch(entries: Omit<WatchEntry, "id" | "createdAt">[]): Promise<number> {
+  const existing = new Set((await listWatch()).map((e) => e.address));
+  const fresh = entries.filter((e, i, all) => !existing.has(e.address) && all.findIndex((x) => x.address === e.address) === i);
+  if (!fresh.length) return 0;
+  const now = new Date().toISOString();
+  const s = supabase();
+  if (s) {
+    const { error } = await s.from("radar_watchlist").insert(fresh.map((e) => ({ org: e.org, address: e.address, kind: e.kind, source: e.source })));
+    if (error) throw new Error(`watchlist write failed: ${error.message}`);
+  } else {
+    const all = await readJson<WatchEntry[]>("watchlist.json", []);
+    await writeJson("watchlist.json", [...all, ...fresh.map((e) => ({ ...e, id: randomUUID(), createdAt: now }))]);
+  }
+  return fresh.length;
+}
+
+export async function removeWatch(id: string): Promise<void> {
+  const s = supabase();
+  if (s) {
+    const { error } = await s.from("radar_watchlist").delete().eq("id", id);
+    if (error) throw new Error(`watchlist delete failed: ${error.message}`);
+    return;
+  }
+  const all = await readJson<WatchEntry[]>("watchlist.json", []);
+  await writeJson("watchlist.json", all.filter((e) => e.id !== id));
+}
+
+/* ---------------- cache ---------------- */
+
+type Cache = Record<string, { at: number; data: unknown }>;
+let memo: Cache | null = null;
+
+export async function cacheGet<T>(key: string, maxAgeMs: number): Promise<T | null> {
+  const s = supabase();
+  if (s) {
+    const { data } = await s.from("radar_cache").select("data, fetched_at").eq("key", key).maybeSingle();
+    if (!data || Date.now() - Date.parse(data.fetched_at) > maxAgeMs) return null;
+    return data.data as T;
+  }
+  memo ??= await readJson<Cache>("cache.json", {});
+  const hit = memo[key];
+  return hit && Date.now() - hit.at <= maxAgeMs ? (hit.data as T) : null;
+}
+
+/** Many keys at once (the map reads every wallet's snapshot). */
+export async function cacheGetMany<T>(keys: string[], maxAgeMs: number): Promise<Map<string, T>> {
+  const out = new Map<string, T>();
+  const s = supabase();
+  if (s) {
+    for (let i = 0; i < keys.length; i += 200) {
+      const { data } = await s.from("radar_cache").select("key, data, fetched_at").in("key", keys.slice(i, i + 200));
+      for (const r of data ?? []) if (Date.now() - Date.parse(r.fetched_at) <= maxAgeMs) out.set(r.key, r.data as T);
+    }
+    return out;
+  }
+  memo ??= await readJson<Cache>("cache.json", {});
+  for (const k of keys) {
+    const hit = memo[k];
+    if (hit && Date.now() - hit.at <= maxAgeMs) out.set(k, hit.data as T);
+  }
+  return out;
+}
+
+export async function cacheSet(key: string, data: unknown): Promise<void> {
+  const s = supabase();
+  if (s) {
+    await s.from("radar_cache").upsert({ key, data, fetched_at: new Date().toISOString() });
+    return;
+  }
+  memo ??= await readJson<Cache>("cache.json", {});
+  memo[key] = { at: Date.now(), data };
+  await writeJson("cache.json", memo);
+}
