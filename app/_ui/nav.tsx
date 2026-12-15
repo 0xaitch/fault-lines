@@ -6,7 +6,7 @@ import { Icon, LogoMark } from "./kit";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
 const GROUPS: { label: string; links: { href: string; label: string; icon: IconName }[] }[] = [
-  { label: "Monitor", links: [{ href: "/", label: "Today", icon: "sun" }, { href: "/map", label: "Exposure map", icon: "map" }, { href: "/alerts", label: "Alerts", icon: "bell" }] },
+  { label: "Monitor", links: [{ href: "/", label: "Today", icon: "sun" }, { href: "/dashboard", label: "Dashboard", icon: "gauge" }, { href: "/map", label: "Exposure map", icon: "map" }, { href: "/alerts", label: "Alerts", icon: "bell" }] },
   { label: "Act", links: [{ href: "/protocols", label: "Protocol leads", icon: "shield" }, { href: "/pipeline", label: "Pipeline", icon: "kanban" }] },
   { label: "Data", links: [{ href: "/watchlist", label: "Watchlist", icon: "list" }, { href: "/wallet", label: "Wallet lookup", icon: "wallet" }, { href: "/docs", label: "Docs", icon: "book" }] },
   { label: "Share", links: [{ href: "/report", label: "Report", icon: "file" }, { href: "/demo", label: "Demo script", icon: "play" }] },
