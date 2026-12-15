@@ -136,7 +136,7 @@ function Guide() {
         <section id="screens">
           <h2>Screens</h2>
           <dl>
-            <dt><Link href="/">Today</Link></dt><dd>Everything that needs you, ranked: incidents, hacks touching your map, pipeline moments, single-key contracts, high-risk protocols, concentrated treasuries. Chores are listed apart.</dd>
+            <dt><Link href="/today">Today</Link></dt><dd>Everything that needs you, ranked: incidents, hacks touching your map, pipeline moments, single-key contracts, high-risk protocols, concentrated treasuries. Chores are listed apart.</dd>
             <dt><Link href="/map">Exposure map</Link></dt><dd>Watched money by app, with each app&apos;s health and protocol risk. Open an app to drill in.</dd>
             <dt>Drill</dt><dd>One app: every exposed organisation, ranked by score, with positions, live approvals, the score breakdown and a first message. Incident mode when the app has an open exploit alert.</dd>
             <dt><Link href="/alerts">Alerts</Link></dt><dd>Price and peg checks on each app&apos;s tokens, confirmed against DefiLlama&apos;s hack list.</dd>
