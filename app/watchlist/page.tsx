@@ -76,16 +76,16 @@ export default function WatchlistPage() {
       <SampleBanner show={!!data?.sample} />
       <main>
         <h1>Watchlist</h1>
-        <p className="lede">The wallets the radar watches, grouped by organisation. Treasuries are DAO, protocol and fund wallets; users are wallets that opted in to alerts.</p>
+        <p className="lede">The wallets Fault Lines watches, grouped by organisation. Treasuries are DAO, protocol and fund wallets; users are wallets that opted in to alerts.</p>
         {data && <p className="small muted">{data.entries.length} wallets · {groups.length} organisations · stored in {data.storage}{data.sample && !realCount ? " · showing the sample list until you add your own" : ""}</p>}
         {error && <p className="error" role="alert">{error}</p>}
         {note && <p role="status">{note}</p>}
 
         <div className="panel" style={{ maxWidth: 720 }}>
-          <h2>Radar token</h2>
-          <p className="small muted">Needed when the server sets RADAR_TOKEN (always in production). Saved in this browser only.</p>
+          <h2>Access token</h2>
+          <p className="small muted">Needed when the server sets FAULT_LINES_TOKEN (always in production). Saved in this browser only.</p>
           <div className="row">
-            <input ref={tokenRef} className="grow" style={{ width: "auto" }} type="password" aria-label="Radar token" placeholder="radar token" autoComplete="off" />
+            <input ref={tokenRef} className="grow" style={{ width: "auto" }} type="password" aria-label="Access token" placeholder="access token" autoComplete="off" />
             <button className="btn small" onClick={() => { const t = tokenRef.current?.value.trim() ?? ""; saveToken(t); setNote(t ? "Token saved in this browser." : "Token cleared."); }}>Save</button>
           </div>
         </div>

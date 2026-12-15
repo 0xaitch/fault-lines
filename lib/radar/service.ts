@@ -1,5 +1,5 @@
 /**
- * The radar's server-side operations. Each reads Zerion (or the sample data when no key is set),
+ * Fault Lines' server-side operations. Each reads Zerion (or the sample data when no key is set),
  * caches what it read, and hands pure functions (exposure.ts, score.ts) the result.
  *
  * Zerion calls per wallet:  scan = portfolio + complex positions (cached 24h);

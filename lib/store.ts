@@ -1,6 +1,6 @@
 /**
  * Storage for the watchlist and cached scans. Supabase when SUPABASE_URL and
- * SUPABASE_SERVICE_ROLE_KEY are set (tables in supabase/migrations/0001_radar.sql), otherwise JSON
+ * SUPABASE_SERVICE_ROLE_KEY are set (tables in supabase/migrations/0001_fault_lines.sql), otherwise JSON
  * files in .data/ (local development only: Vercel's disk doesn't persist).
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -48,7 +48,7 @@ const fromRow = (r: Row): WatchEntry => ({ id: r.id, org: r.org, address: r.addr
 export async function listWatch(): Promise<WatchEntry[]> {
   const s = supabase();
   if (s) {
-    const { data, error } = await s.from("radar_watchlist").select("*").order("org").limit(5000);
+    const { data, error } = await s.from("fault_lines_watchlist").select("*").order("org").limit(5000);
     if (error) throw new Error(`watchlist read failed: ${error.message}`);
     return (data as Row[]).map(fromRow);
   }
@@ -63,7 +63,7 @@ export async function addWatch(entries: Omit<WatchEntry, "id" | "createdAt">[]):
   const now = new Date().toISOString();
   const s = supabase();
   if (s) {
-    const { error } = await s.from("radar_watchlist").insert(fresh.map((e) => ({ org: e.org, address: e.address, kind: e.kind, source: e.source })));
+    const { error } = await s.from("fault_lines_watchlist").insert(fresh.map((e) => ({ org: e.org, address: e.address, kind: e.kind, source: e.source })));
     if (error) throw new Error(`watchlist write failed: ${error.message}`);
   } else {
     const all = await readJson<WatchEntry[]>("watchlist.json", []);
@@ -75,7 +75,7 @@ export async function addWatch(entries: Omit<WatchEntry, "id" | "createdAt">[]):
 export async function removeWatch(id: string): Promise<void> {
   const s = supabase();
   if (s) {
-    const { error } = await s.from("radar_watchlist").delete().eq("id", id);
+    const { error } = await s.from("fault_lines_watchlist").delete().eq("id", id);
     if (error) throw new Error(`watchlist delete failed: ${error.message}`);
     return;
   }
@@ -91,7 +91,7 @@ let memo: Cache | null = null;
 export async function cacheGet<T>(key: string, maxAgeMs: number): Promise<T | null> {
   const s = supabase();
   if (s) {
-    const { data } = await s.from("radar_cache").select("data, fetched_at").eq("key", key).maybeSingle();
+    const { data } = await s.from("fault_lines_cache").select("data, fetched_at").eq("key", key).maybeSingle();
     if (!data || Date.now() - Date.parse(data.fetched_at) > maxAgeMs) return null;
     return data.data as T;
   }
@@ -106,7 +106,7 @@ export async function cacheGetMany<T>(keys: string[], maxAgeMs: number): Promise
   const s = supabase();
   if (s) {
     for (let i = 0; i < keys.length; i += 200) {
-      const { data } = await s.from("radar_cache").select("key, data, fetched_at").in("key", keys.slice(i, i + 200));
+      const { data } = await s.from("fault_lines_cache").select("key, data, fetched_at").in("key", keys.slice(i, i + 200));
       for (const r of data ?? []) if (Date.now() - Date.parse(r.fetched_at) <= maxAgeMs) out.set(r.key, r.data as T);
     }
     return out;
@@ -122,7 +122,7 @@ export async function cacheGetMany<T>(keys: string[], maxAgeMs: number): Promise
 export async function cacheSet(key: string, data: unknown): Promise<void> {
   const s = supabase();
   if (s) {
-    await s.from("radar_cache").upsert({ key, data, fetched_at: new Date().toISOString() });
+    await s.from("fault_lines_cache").upsert({ key, data, fetched_at: new Date().toISOString() });
     return;
   }
   memo ??= await readJson<Cache>("cache.json", {});

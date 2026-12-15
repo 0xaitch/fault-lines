@@ -1,6 +1,6 @@
 /**
  * Route protection. Routes that spend Zerion quota in bulk or change the watchlist need the
- * RADAR_TOKEN (sent as x-radar-token); in production they refuse to run without one configured.
+ * FAULT_LINES_TOKEN (sent as x-fault-lines-token); in production they refuse to run without one configured.
  * Read routes that still call Zerion (wallet view, approval checks) are rate limited per IP.
  */
 import { timingSafeEqual } from "node:crypto";
@@ -9,16 +9,16 @@ export const ADDRESS = /^0x[0-9a-f]{40}$/;
 export const normAddress = (s: string) => s.trim().toLowerCase();
 
 export function needsToken(req: Request): Response | null {
-  const want = process.env.RADAR_TOKEN;
+  const want = process.env.FAULT_LINES_TOKEN;
   if (!want) {
     return process.env.NODE_ENV === "production"
-      ? Response.json({ error: "RADAR_TOKEN is not configured on the server" }, { status: 503 })
+      ? Response.json({ error: "FAULT_LINES_TOKEN is not configured on the server" }, { status: 503 })
       : null; // local development: open
   }
-  const got = req.headers.get("x-radar-token") ?? "";
+  const got = req.headers.get("x-fault-lines-token") ?? "";
   const a = Buffer.from(got);
   const b = Buffer.from(want);
-  return a.length === b.length && timingSafeEqual(a, b) ? null : Response.json({ error: "Wrong or missing radar token" }, { status: 401 });
+  return a.length === b.length && timingSafeEqual(a, b) ? null : Response.json({ error: "Wrong or missing access token" }, { status: 401 });
 }
 
 const hits = new Map<string, { n: number; reset: number }>();

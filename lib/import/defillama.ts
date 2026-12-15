@@ -35,7 +35,7 @@ export interface ImportResult { files: number; orgs: { org: string; addresses: s
 
 /** Reads `limit` adapter files starting at `offset`, at most `perOrg` wallets each. */
 export async function importTreasuries(offset: number, limit: number, perOrg = 5): Promise<ImportResult> {
-  const headers: Record<string, string> = { accept: "application/vnd.github+json", "user-agent": "exposure-radar" };
+  const headers: Record<string, string> = { accept: "application/vnd.github+json", "user-agent": "fault-lines" };
   if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   const res = await fetch(LIST, { headers, cache: "no-store", signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`GitHub listing failed (${res.status})`);

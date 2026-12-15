@@ -1,8 +1,10 @@
-# Exposure radar
+# Fault Lines
 
 **Who on your watchlist is inside a DeFi protocol, how much of their own money that is, and who can still be drained if it breaks.**
 
-Wallets and explorers answer "what does this wallet hold?". The radar answers the inverted question across many wallets at once: pick any app and see everyone on your list who is exposed to it, ranked by how much they stand to lose, with the approvals they could still be drained through. It's built on the [Zerion API](https://developers.zerion.io).
+The name: a fault line is where the ground cracks first. Fault Lines maps where your watchlist's money would crack if a protocol broke, before it does.
+
+Wallets and explorers answer "what does this wallet hold?". Fault Lines answers the inverted question across many wallets at once: pick any app and see everyone on your list who is exposed to it, ranked by how much they stand to lose, with the approvals they could still be drained through. It's built on the [Zerion API](https://developers.zerion.io).
 
 This is Phase 1: the exposure map, the what-if drill and the wallet view. Hack detection, the protocol security layer and the BD pipeline come in later phases (see [Roadmap](#roadmap)).
 
@@ -67,11 +69,11 @@ With a key:
 
 ### Storage
 
-With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the watchlist and cached scans live in Supabase. Run [`supabase/migrations/0001_radar.sql`](supabase/migrations/0001_radar.sql) once in the SQL editor. Without them, they're kept in `.data/` on disk, which works locally but not on Vercel.
+With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the watchlist and cached scans live in Supabase. Run [`supabase/migrations/0001_fault_lines.sql`](supabase/migrations/0001_fault_lines.sql) once in the SQL editor. Without them, they're kept in `.data/` on disk, which works locally but not on Vercel.
 
 ### Deploying
 
-Set `ZERION_API_KEY`, the two Supabase variables and `RADAR_TOKEN` in the host's environment settings. In production, scanning, importing and changing the watchlist require `RADAR_TOKEN` (entered once on the Watchlist page and kept in that browser). The wallet view and approval checks are open but rate limited per IP.
+Set `ZERION_API_KEY`, the two Supabase variables and `FAULT_LINES_TOKEN` in the host's environment settings. In production, scanning, importing and changing the watchlist require `FAULT_LINES_TOKEN` (entered once on the Watchlist page and kept in that browser). The wallet view and approval checks are open but rate limited per IP.
 
 ---
 

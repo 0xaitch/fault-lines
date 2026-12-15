@@ -1,7 +1,7 @@
 "use client";
-/** Browser-side helpers: API calls (with the radar token if one is saved) and formatting. */
+/** Browser-side helpers: API calls (with the access token if one is saved) and formatting. */
 
-const TOKEN_KEY = "radar-token";
+const TOKEN_KEY = "fault-lines-token";
 
 export function savedToken(): string {
   try { return localStorage.getItem(TOKEN_KEY) ?? ""; } catch { return ""; }
@@ -13,7 +13,7 @@ export function saveToken(t: string) {
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   const t = savedToken();
-  if (t) headers["x-radar-token"] = t;
+  if (t) headers["x-fault-lines-token"] = t;
   const res = await fetch(path, { method: init.method ?? "GET", headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);

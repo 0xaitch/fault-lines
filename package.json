@@ -1,5 +1,5 @@
 {
-  "name": "exposure-radar",
+  "name": "fault-lines",
   "version": "0.1.0",
   "private": true,
   "description": "Who on your watchlist is inside a DeFi protocol, how badly, and who can still be drained. Built on the Zerion API.",
