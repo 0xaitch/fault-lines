@@ -34,7 +34,10 @@ export async function snapshot(address: string, force = false): Promise<WalletSn
     const hit = await cacheGet<WalletSnapshot>(key, SNAP_TTL);
     if (hit) return hit;
   }
-  const [totalUsd, holdings] = await Promise.all([zerion.portfolioTotal(address), zerion.positions(address, "only_complex")]);
+  // app positions first: they count against Zerion's smaller daily cap, so if that's used up the
+  // portfolio call isn't wasted
+  const holdings = await zerion.positions(address, "only_complex");
+  const totalUsd = await zerion.portfolioTotal(address);
   const snap: WalletSnapshot = { address, fetchedAt: new Date().toISOString(), totalUsd, holdings };
   await cacheSet(key, snap);
   return snap;

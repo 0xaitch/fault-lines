@@ -7,6 +7,15 @@ import { SampleBanner } from "./_ui/sample-banner";
 
 interface MapData {
   rows: MapRow[]; wallets: number; orgs: number; scanned: number; watchedUsd: number; inAppsUsd: number; oldest: string | null; sample: boolean;
+  quota: { tier: string | null; dayLimit: number | null; dayRemaining: number | null; advancedLimit: number | null; advancedRemaining: number | null; resetsInSec: number | null; seenAt: string } | null;
+}
+
+/** "124 of 300 Zerion requests left today (demo tier), resets in about 13 hours" */
+function quotaLine(q: NonNullable<MapData["quota"]>): string {
+  const left = q.resetsInSec === null ? null : q.resetsInSec - (Date.now() - Date.parse(q.seenAt)) / 1000;
+  const reset = left === null ? "" : left <= 0 ? ", reset since" : left < 3600 ? `, resets in ${Math.ceil(left / 60)} minutes` : `, resets in about ${Math.round(left / 3600)} hours`;
+  const adv = q.advancedLimit !== null ? ` App positions: ${q.advancedRemaining ?? "?"} of ${q.advancedLimit} left, 1 per wallet scanned.` : "";
+  return `Zerion${q.tier ? ` ${q.tier} tier` : ""}: ${q.dayRemaining ?? "?"} of ${q.dayLimit ?? "?"} requests left today${reset}.${adv} Wallets scanned in the last day cost nothing.`;
 }
 
 export default function MapPage() {
@@ -73,6 +82,7 @@ export default function MapPage() {
           <button className="btn ghost" onClick={() => runScan(true)} disabled={!!scan || !data?.wallets}>Rescan everything</button>
           <span className="small muted">Scans are cached for a day. A scan reads each wallet&apos;s total and its positions inside apps from Zerion.</span>
         </div>
+        {data?.quota && <p className="small muted">{quotaLine(data.quota)}</p>}
         {scan && (
           <div role="status" aria-live="polite">
             <div className="progress"><i style={{ width: `${scan.total ? (scan.done / scan.total) * 100 : 0}%` }} /></div>

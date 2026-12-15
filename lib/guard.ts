@@ -40,6 +40,8 @@ export function limited(req: Request, route: string, max: number, windowMs = 60_
 export function failure(where: string, err: unknown): Response {
   console.error(`[${where}]`, err);
   const status = (err as { status?: number })?.status;
+  // a used-up daily quota says when it resets; that message is safe to show as is
+  if ((err as { daily?: boolean })?.daily) return Response.json({ error: (err as Error).message }, { status: 429 });
   const msg = status === 429 ? "Zerion rate limit reached; try again in a minute"
     : status === 400 ? "Zerion can't read this address (it may be a token contract or router)"
     : status === 401 ? "Zerion rejected the API key"

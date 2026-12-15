@@ -1,6 +1,7 @@
 import { failure } from "@/lib/guard";
 import { buildMap } from "@/lib/radar/exposure";
 import { cachedSnapshots, isSample, watchlist } from "@/lib/radar/service";
+import { lastQuota } from "@/lib/zerion/client";
 
 /** The exposure map, from cached scans only (no Zerion calls). */
 export async function GET() {
@@ -18,6 +19,7 @@ export async function GET() {
       inAppsUsd: rows.reduce((n, r) => n + r.valueUsd, 0),
       oldest,
       sample: isSample(),
+      quota: await lastQuota(),
     });
   } catch (err) {
     return failure("map", err);

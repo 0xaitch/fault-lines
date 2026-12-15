@@ -3,14 +3,18 @@
  *
  * Auth is HTTP Basic with the key as the username and an empty password. 429 (rate limit) and 503
  * (data being prepared) are retried, waiting for Retry-After when Zerion sends it. Requests run
- * through a small queue (ZERION_CONCURRENCY, default 2) so a scan doesn't burst past the plan's limit.
+ * through a small queue (ZERION_CONCURRENCY, default 2) and are spaced to the per-second limit
+ * Zerion reports in its headers, so a scan doesn't burst past the plan's limit. A used-up daily
+ * quota fails at once instead of retrying.
  */
 import type { ApprovalEvent, Holding, PositionType } from "@/lib/radar/types";
+import { cacheGet, cacheSet } from "@/lib/store";
 
 const BASE = "https://api.zerion.io/v1";
 
 export class ZerionError extends Error {
-  constructor(public status: number, message: string) {
+  /** daily = the key's daily quota is used up: retrying today won't help. */
+  constructor(public status: number, message: string, public daily = false) {
     super(message);
   }
 }
@@ -19,6 +23,52 @@ export const hasZerionKey = () => !!process.env.ZERION_API_KEY;
 
 const auth = () => `Basic ${Buffer.from(`${process.env.ZERION_API_KEY ?? ""}:`).toString("base64")}`;
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** What Zerion's rate-limit headers last said about this key. */
+export interface Quota {
+  tier: string | null;
+  dayLimit: number | null;
+  dayRemaining: number | null;
+  /** Zerion's separate daily cap for app positions (75 on the demo tier) */
+  advancedLimit: number | null;
+  advancedRemaining: number | null;
+  resetsInSec: number | null;
+  seenAt: string;
+}
+let quota: Quota | null = null;
+/** Last quota seen by any server process (saved to storage, since routes don't share memory). */
+export const lastQuota = async (): Promise<Quota | null> => quota ?? (await cacheGet<Quota>("zerion:quota", 86400_000));
+
+// Requests are spaced to the per-second limit Zerion reports (1/s on the demo tier).
+let gapMs = 0;
+let nextAt = 0;
+
+function readLimits(h: Headers) {
+  const perSec = Number(h.get("ratelimit-org-second-limit"));
+  if (perSec > 0) gapMs = Math.ceil(1000 / perSec) + 50;
+  const num = (k: string) => (h.get(k) === null ? null : Number(h.get(k)));
+  if (h.get("ratelimit-org-day-limit") !== null) {
+    const window = dailyWindow(h);
+    quota = {
+      tier: h.get("ratelimit-org-tier"),
+      dayLimit: num("ratelimit-org-day-limit"),
+      dayRemaining: num("ratelimit-org-day-remaining"),
+      // the generic ratelimit-* headers describe the advanced cap when the request counted against it
+      advancedLimit: window ? window.limit : quota?.advancedLimit ?? null,
+      advancedRemaining: window ? num("ratelimit-remaining") : quota?.advancedRemaining ?? null,
+      resetsInSec: num("ratelimit-org-day-reset"),
+      seenAt: new Date().toISOString(),
+    };
+  }
+}
+
+/** "75 75;w=86400" → a daily window of 75; per-second windows ("1 1;w=1") → null */
+export function dailyWindow(h: Headers): { limit: number; seconds: number } | null {
+  const m = (h.get("ratelimit-limit") ?? "").match(/^(\d+)\s.*;\s*w=(\d+)/);
+  return m && Number(m[2]) >= 3600 ? { limit: Number(m[1]), seconds: Number(m[2]) } : null;
+}
+
 let active = 0;
 const waiting: (() => void)[] = [];
 async function slot<T>(fn: () => Promise<T>): Promise<T> {
@@ -26,6 +76,9 @@ async function slot<T>(fn: () => Promise<T>): Promise<T> {
   if (active >= max) await new Promise<void>((r) => waiting.push(r));
   active++;
   try {
+    const start = Math.max(Date.now(), nextAt);
+    nextAt = start + gapMs;
+    if (start > Date.now()) await sleep(start - Date.now());
     return await fn();
   } finally {
     active--;
@@ -33,7 +86,7 @@ async function slot<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const hours = (sec: number | null) => (sec === null ? "later today" : sec < 3600 ? `in ${Math.ceil(sec / 60)} minutes` : `in about ${Math.round(sec / 3600)} hours`);
 
 /** GET a Zerion path (or a links.next URL Zerion returned) with retries. */
 export async function zget<T>(pathOrUrl: string, params: Record<string, string> = {}): Promise<T> {
@@ -51,7 +104,16 @@ export async function zget<T>(pathOrUrl: string, params: Record<string, string> 
         signal: AbortSignal.timeout(25_000),
       }),
     );
+    readLimits(res.headers);
+    if (quota) void cacheSet("zerion:quota", quota).catch(() => {});
     if (res.ok) return (await res.json()) as T;
+    if (res.status === 429 && res.headers.get("ratelimit-org-day-remaining") === "0") {
+      throw new ZerionError(429, `Zerion's daily quota for this key (${quota?.dayLimit ?? "?"} requests) is used up. It resets ${hours(quota?.resetsInSec ?? null)}.`, true);
+    }
+    const window = dailyWindow(res.headers);
+    if (res.status === 429 && window && res.headers.get("ratelimit-remaining") === "0") {
+      throw new ZerionError(429, `Zerion's daily allowance for app positions (${window.limit} on this plan) is used up, so no new wallets can be scanned today. It resets ${hours(Number(res.headers.get("ratelimit-reset")) || null)}. Drills and the wallet view still work on wallets already scanned.`, true);
+    }
     if (res.status === 429 || res.status === 503 || res.status >= 500) {
       const retryAfter = Number(res.headers.get("retry-after"));
       await sleep(Math.min(15_000, retryAfter > 0 ? retryAfter * 1000 : 1000 * 2 ** attempt));

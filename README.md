@@ -83,7 +83,7 @@ Set `ZERION_API_KEY`, the two Supabase variables and `FAULT_LINES_TOKEN` in the 
 - **Approvals cover recent history:** the latest 300 approval transactions per wallet. Older approvals may be missed.
 - **Approvals are matched to an app by the transaction they were given in.** An approval given directly on a token contract, outside any app, isn't tied to an app.
 - **The DefiLlama import reads the treasury wallets** listed in DefiLlama's adapters (`projects/treasury`). On 15 Dec 2026 that was 45 of 119 adapters with EVM wallets the parser can read, about 100 wallets. Adapters that build their wallet lists in code are skipped.
-- **Zerion's free plan** limits requests, and one IP can serve at most 3 free organisations a day. Shared hosting IPs can hit that.
+- **Zerion's demo key** allows 1 request a second and 300 a day, of which only **75 can be app positions**. A scan uses one of those 75 per wallet (plus one ordinary request), so a demo key scans about 75 wallets a day. Scans are cached for a day, the client spaces requests to the per-second limit Zerion reports, and when a daily cap is used up it stops at once and says when it resets. The map shows what's left. Drills and the wallet view use ordinary requests. One IP can also serve at most 3 free organisations a day, which shared hosting IPs can hit.
 - **Data rights:** check Zerion's developer terms before showing Zerion data to people outside your team.
 
 ---

@@ -20,14 +20,18 @@ export async function POST(req: Request) {
     const watch = await watchlist();
     const batch = watch.slice(offset, offset + size);
     const errors: { address: string; error: string }[] = [];
+    let quotaGone: unknown = null;
     await Promise.all(batch.map(async (w) => {
       try {
         await snapshot(w.address, force);
       } catch (err) {
+        if ((err as { daily?: boolean }).daily) quotaGone = err;
         console.error("[scan]", w.address, err);
         errors.push({ address: w.address, error: (err as Error).message.slice(0, 160) });
       }
     }));
+    // the daily quota is gone: stop the page's loop instead of failing every remaining wallet
+    if (quotaGone) return failure("scan", quotaGone);
     const end = offset + batch.length;
     return Response.json({ scanned: batch.length - errors.length, errors, next: end < watch.length ? end : null, total: watch.length, sample: isSample() });
   } catch (err) {

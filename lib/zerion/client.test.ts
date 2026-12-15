@@ -57,3 +57,12 @@ describe("toApprovals", () => {
     expect(toApprovals([tx({ approvals: [{ fungible_info: USDC }] })])).toHaveLength(1);
   });
 });
+
+describe("dailyWindow", () => {
+  it("recognises Zerion's daily cap on app positions, not the per-second limit", async () => {
+    const { dailyWindow } = await import("./client");
+    expect(dailyWindow(new Headers({ "ratelimit-limit": "75 75;w=86400" }))).toEqual({ limit: 75, seconds: 86400 });
+    expect(dailyWindow(new Headers({ "ratelimit-limit": "1 1;w=1" }))).toBeNull();
+    expect(dailyWindow(new Headers())).toBeNull();
+  });
+});
