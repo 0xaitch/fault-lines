@@ -124,7 +124,7 @@ function Drill() {
       <SampleBanner show={!!data?.sample} />
       <main>
         <PageHead
-          eyebrow={<><Link href="/">Exposure map</Link><span aria-hidden>/</span><span>{incident ? "Incident" : "What-if"}</span></>}
+          eyebrow={<><Link href="/map">Exposure map</Link><span aria-hidden>/</span><span>{incident ? "Incident" : "What-if"}</span></>}
           title={name}
           sub={incident ? "Under attack now. Organisations with live approvals can still be drained: reach them first." : "If this app were drained right now: who on your watchlist is exposed, how much of their money that is, and who can still be drained."}
         >
@@ -149,7 +149,7 @@ function Drill() {
           </div>
         )}
         {data && data.scanned < data.wallets && (
-          <p className="small muted">{data.wallets - data.scanned} watchlist wallets weren&apos;t scanned in the last day and aren&apos;t included. <Link href="/">Scan from the map.</Link></p>
+          <p className="small muted">{data.wallets - data.scanned} watchlist wallets weren&apos;t scanned in the last day and aren&apos;t included. <Link href="/map">Scan from the map.</Link></p>
         )}
         {data && rows.length === 0 && <Empty title="No exposure">No one on your watchlist has money in this app.</Empty>}
         {rows.length > 0 && (

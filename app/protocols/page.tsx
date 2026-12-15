@@ -63,7 +63,7 @@ export default function ProtocolsPage() {
         )}
 
         {data && data.leads.length === 0 && (
-          <Empty icon={<Icon name="shield" size={20} />} title="No protocols checked yet" action={<Link className="btn" href="/">Go to the map</Link>}>
+          <Empty icon={<Icon name="shield" size={20} />} title="No protocols checked yet" action={<Link className="btn" href="/map">Go to the map</Link>}>
             Run Check protocol security on the map, or check one app from its page.
           </Empty>
         )}

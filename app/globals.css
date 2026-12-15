@@ -314,3 +314,16 @@ details.fold > div { padding: 0 20px 18px; }
 .demo > li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 4px 16px; }
 .step-n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 650; font-size: 14px; background: var(--ink); color: var(--bg); }
 .demo ul { padding-left: 18px; margin: 8px 0 12px; color: var(--mute); font-size: 14px; }
+
+/* ---------- today ---------- */
+.today { list-style: none; padding: 0; margin: 0; }
+.today > li { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 6px 18px; align-items: start; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.today > li:last-child { border-bottom: 0; }
+.today > li.hot { box-shadow: inset 3px 0 0 var(--crit); background: color-mix(in oklab, var(--crit) 4%, var(--panel)); }
+.today > li > .tag { justify-self: start; margin-top: 1px; }
+.today-body p { margin: 3px 0 0; color: var(--mute); font-size: 13.5px; max-width: 80ch; }
+.today-act { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+@media (max-width: 760px) {
+  .today > li { grid-template-columns: minmax(0, 1fr); }
+  .today-act { justify-content: flex-start; }
+}

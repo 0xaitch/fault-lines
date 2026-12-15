@@ -8,7 +8,7 @@ import { Icon, PageHead } from "../_ui/kit";
 const STEPS: { title: string; href: string; open: string; show: string[]; say: string }[] = [
   {
     title: "Where the money sits",
-    href: "/",
+    href: "/map",
     open: "Exposure map",
     show: ["The totals: treasury money watched, and how much of it sits inside DeFi apps.", "The top apps, how many treasuries are in each, and who has the largest share of its own money there.", "The Health and Protocol risk columns."],
     say: "Explorers and wallets answer “what does this wallet hold?”. This turns it around: pick any app and see every treasury exposed to it at once. Every position, and the app it sits in, comes from Zerion.",

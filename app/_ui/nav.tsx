@@ -6,7 +6,7 @@ import { Icon, LogoMark } from "./kit";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
 const GROUPS: { label: string; links: { href: string; label: string; icon: IconName }[] }[] = [
-  { label: "Monitor", links: [{ href: "/", label: "Exposure map", icon: "map" }, { href: "/alerts", label: "Alerts", icon: "bell" }] },
+  { label: "Monitor", links: [{ href: "/", label: "Today", icon: "sun" }, { href: "/map", label: "Exposure map", icon: "map" }, { href: "/alerts", label: "Alerts", icon: "bell" }] },
   { label: "Act", links: [{ href: "/protocols", label: "Protocol leads", icon: "shield" }, { href: "/pipeline", label: "Pipeline", icon: "kanban" }] },
   { label: "Data", links: [{ href: "/watchlist", label: "Watchlist", icon: "list" }, { href: "/wallet", label: "Wallet lookup", icon: "wallet" }] },
   { label: "Share", links: [{ href: "/report", label: "Report", icon: "file" }, { href: "/demo", label: "Demo script", icon: "play" }] },
@@ -52,7 +52,7 @@ export function Nav() {
           <div key={g.label} className="nav-group" role="group" aria-label={g.label}>
             <div className="nav-label" aria-hidden>{g.label}</div>
             {g.links.map((l) => {
-              const on = l.href === "/" ? path === "/" || path.startsWith("/drill") : path.startsWith(l.href);
+              const on = l.href === "/" ? path === "/" : l.href === "/map" ? path.startsWith("/map") || path.startsWith("/drill") : path.startsWith(l.href);
               return (
                 <Link key={l.href} href={l.href} className="nav-link" aria-current={on ? "page" : undefined}>
                   <Icon name={l.icon} /> {l.label}

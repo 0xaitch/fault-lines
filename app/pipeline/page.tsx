@@ -90,7 +90,7 @@ function Pipeline() {
             <h2>No leads yet</h2>
             <p>Add organisations from any app&apos;s exposure view, or protocol teams from Protocol leads.</p>
             <div className="row" style={{ justifyContent: "center" }}>
-              <Link className="btn" href="/">Open the map</Link>
+              <Link className="btn" href="/map">Open the map</Link>
               <Link className="btn ghost" href="/protocols">Protocol leads</Link>
             </div>
           </div>

@@ -14,7 +14,8 @@ All five phases are built: the exposure map, the what-if drill, the wallet view,
 
 | Screen | Question it answers |
 |---|---|
-| **Exposure map** (`/`) | Where does the watched money sit, app by app, and which organisation has the largest share of its own money in each? |
+| **Today** (`/`) | What needs you now, from every part of the app in one ranked list: incidents on the map, hacks touching it, pipeline moments (an incident follow-up, a wallet acting on your warning, a follow-up due), single-key contracts, high-risk protocols and concentrated treasuries. Chores such as stale scans are listed apart. Cached data only, no Zerion requests. |
+| **Exposure map** (`/map`) | Where does the watched money sit, app by app, and which organisation has the largest share of its own money in each? |
 | **What-if drill** (`/drill/<app>`) | If this app were drained right now, who on the list is hurt, how badly, and who still has live approvals to it? Ranked, with a score breakdown and a first message for each. |
 | **Alerts** (`/alerts`) | Is an app on the map being exploited right now? Price and peg checks on each app's tokens, confirmed against DefiLlama's hack list, each alert linking to an incident drill. |
 | **Protocol leads** (`/protocols`) | Which protocols put other teams' money at risk (a single key that can swap the code, a fresh upgrade, no audits, past hacks), ranked by that risk weighted by the watched money inside, each with a first message to the protocol's team. |
