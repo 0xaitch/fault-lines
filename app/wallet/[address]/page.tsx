@@ -42,6 +42,7 @@ export default function WalletPage() {
         {error && <p className="error" role="alert">{error}</p>}
         {v && (
           <>
+            {v.notice && <p className="error" role="status">{v.notice}</p>}
             <div className="stats">
               <div><b>{usd(v.totalUsd)}</b><span>total</span></div>
               <div><b>{v.apps.length}</b><span>apps</span></div>
@@ -60,7 +61,7 @@ export default function WalletPage() {
 
             <div className="panel scroll">
               <h2>Inside apps</h2>
-              {v.apps.length === 0 ? <p className="muted">No positions inside apps.</p> : (
+              {v.apps.length === 0 ? <p className="muted">{v.notice ? "Not available until the daily allowance resets." : "No positions inside apps."}</p> : (
                 <table className="stack">
                   <thead><tr><th>App</th><th>Value</th><th>Of this wallet</th><th>Chains</th><th /></tr></thead>
                   <tbody>{v.apps.map((a) => (

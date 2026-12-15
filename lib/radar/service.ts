@@ -130,6 +130,8 @@ export interface WalletView {
   approvals: CheckedApproval[];
   flags: WalletFlag[];
   sample: boolean;
+  /** Set when part of the view couldn't be read (e.g. the daily app-positions cap is used up). */
+  notice: string | null;
 }
 
 const STALE_DAYS = 200;
@@ -151,7 +153,18 @@ export function walletFlags(totalUsd: number, apps: WalletView["apps"], approval
 
 export async function walletView(address: string): Promise<WalletView> {
   const watch = await watchlist();
-  const [snap, approvals] = await Promise.all([snapshot(address), checkedApprovals(address)]);
+  const approvals = await checkedApprovals(address);
+  let snap: WalletSnapshot;
+  let notice: string | null = null;
+  try {
+    snap = await snapshot(address);
+  } catch (err) {
+    // app positions use Zerion's small daily cap; without them the total and approvals still work
+    if (!(err as { daily?: boolean }).daily) throw err;
+    notice = (err as Error).message.replace(/,? so no new wallets can be scanned today/, "").replace(/ Drills and the wallet view.*$/, "") +
+      " Showing the wallet's total and its approvals; positions inside apps will appear after the reset.";
+    snap = { address, fetchedAt: new Date().toISOString(), totalUsd: isSample() ? 0 : await zerion.portfolioTotal(address), holdings: [] };
+  }
   const byDapp = new Map<string, WalletView["apps"][number]>();
   for (const h of snap.holdings) {
     if (!h.dappId || h.type === "loan") continue;
@@ -169,5 +182,6 @@ export async function walletView(address: string): Promise<WalletView> {
     approvals,
     flags: walletFlags(snap.totalUsd, apps, approvals),
     sample: isSample(),
+    notice,
   };
 }
