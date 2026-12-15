@@ -16,6 +16,16 @@ export default function ProtocolsPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [showLow, setShowLow] = useState(false);
+  const [inPipeline, setInPipeline] = useState<Record<string, string>>({});
+
+  async function addLead(l: Lead) {
+    try {
+      const r = await api<{ lead: { id: string } }>("/api/leads", { method: "POST", body: { kind: "protocol", name: `${l.dappName} team`, dappId: l.dappId, dappName: l.dappName, wallets: [], exposedUsd: l.watched.valueUsd, message: l.opener } });
+      setInPipeline((p) => ({ ...p, [l.dappId]: r.lead.id }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   useEffect(() => {
     let live = true;
@@ -73,7 +83,10 @@ export default function ProtocolsPage() {
                           <td colSpan={5}>
                             <h3>First message to the {l.dappName} team</h3>
                             <div className="draft">{l.opener}</div>
-                            <p style={{ marginTop: 10 }}><button className="btn small" onClick={() => copy(l.opener, l.dappId)}>{copied === l.dappId ? "Copied" : "Copy message"}</button></p>
+                            <p style={{ marginTop: 10 }}>
+                              <button className="btn small" onClick={() => copy(l.opener, l.dappId)}>{copied === l.dappId ? "Copied" : "Copy message"}</button>{" "}
+                              {inPipeline[l.dappId] ? <Link className="btn small ghost" href={`/pipeline/${inPipeline[l.dappId]}`}>In pipeline →</Link> : <button className="btn small ghost" onClick={() => addLead(l)}>Add to pipeline</button>}
+                            </p>
                           </td>
                         </tr>
                       )}

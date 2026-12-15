@@ -74,6 +74,14 @@ tr.open td { background: var(--soft); }
 .progress i { display: block; height: 100%; background: var(--teal); transition: width .3s; }
 .error { color: var(--claret); font-weight: 600; }
 .empty { text-align: center; padding: 40px 16px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+textarea { resize: vertical; line-height: 1.45; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+.board .col { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-height: 120px; }
+.board h3 { font-size: 15px; margin: 2px 4px 10px; }
+.board .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.card-title { font-weight: 700; color: var(--ink); text-decoration: none; }
+.card-title:hover { color: var(--teal); }
 
 @media (max-width: 640px) {
   table.stack thead { display: none; }

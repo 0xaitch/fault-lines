@@ -6,6 +6,8 @@ import { allAlerts, intervalMinutes, lastRun, latestChecks, runDetection, watche
 import { buildMap } from "@/lib/radar/exposure";
 import { cachedSnapshots, isSample, watchlist } from "@/lib/radar/service";
 import { lastQuota } from "@/lib/zerion/client";
+import { incidentProgress } from "@/lib/bd/logic";
+import { listLeads } from "@/lib/bd/service";
 
 const Body = z.object({ force: z.boolean().default(false) });
 
@@ -44,6 +46,7 @@ export async function GET() {
       tokens, checks, alerts, lastRun: run, recentHacks: recent, intervalMinutes: interval,
       cost: { perRun: tokens.length + 1, runsPerDay, perDay: (tokens.length + 1) * runsPerDay },
       quota: await lastQuota(), sample: isSample(),
+      pipeline: incidentProgress(await listLeads()), // counts only, no contact details
       apps: rows.slice(0, 40).map((r) => ({ dappId: r.dappId, dappName: r.dappName, valueUsd: r.valueUsd })),
     });
   } catch (err) {

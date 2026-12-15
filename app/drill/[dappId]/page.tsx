@@ -35,6 +35,16 @@ function Drill() {
   const [secBusy, setSecBusy] = useState(false);
   const [secError, setSecError] = useState("");
   const [extra, setExtra] = useState({ chain: "ethereum", address: "" });
+  const [inPipeline, setInPipeline] = useState<Record<string, string>>({});
+
+  async function addLead(e: Exposure, message: string) {
+    try {
+      const r = await api<{ lead: { id: string } }>("/api/leads", { method: "POST", body: { kind: "org", name: e.org, dappId, dappName: data?.dappName ?? dappId, wallets: e.wallets, exposedUsd: e.exposedUsd, message, incident } });
+      setInPipeline((p) => ({ ...p, [e.org]: r.lead.id }));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
 
   useEffect(() => {
     let live = true;
@@ -188,7 +198,8 @@ function Drill() {
                             <h3>First message</h3>
                             <div className="draft">{message}</div>
                             <p style={{ marginTop: 10 }}>
-                              <button className="btn small" onClick={() => copy(message, e.org)}>{copied === e.org ? "Copied" : "Copy message"}</button>
+                              <button className="btn small" onClick={() => copy(message, e.org)}>{copied === e.org ? "Copied" : "Copy message"}</button>{" "}
+                              {inPipeline[e.org] ? <Link className="btn small ghost" href={`/pipeline/${inPipeline[e.org]}`}>In pipeline →</Link> : <button className="btn small ghost" onClick={() => addLead(e, message)}>Add to pipeline</button>}
                             </p>
                           </td>
                         </tr>

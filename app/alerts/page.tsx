@@ -13,6 +13,7 @@ interface Status {
   intervalMinutes: number; cost: { perRun: number; runsPerDay: number; perDay: number };
   quota: { dayLimit: number | null; dayRemaining: number | null; tier: string | null } | null;
   sample: boolean; apps: { dappId: string; dappName: string; valueUsd: number }[];
+  pipeline: Record<string, { leads: number; contacted: number; replied: number; won: number }>;
 }
 
 const MODE_LABEL: Record<WatchMode, string> = { price: "Price vs ETH", "peg-usd": "Peg to $1", "peg-eth": "Peg to 1 ETH" };
@@ -147,6 +148,7 @@ export default function AlertsPage() {
       </div>
       <div className="row">
         <Link className="btn small" href={`/drill/${encodeURIComponent(a.dappId)}?mode=incident`}>Who is exposed</Link>
+        {data?.pipeline[a.id] && <Link className="small" href={`/pipeline?incident=${a.id}`}>Pipeline: {data.pipeline[a.id].leads} lead{data.pipeline[a.id].leads === 1 ? "" : "s"}, {data.pipeline[a.id].contacted} contacted, {data.pipeline[a.id].replied} replied</Link>}
         {a.status === "dismissed" ? (
           <button className="btn small ghost" onClick={() => setStatus(a, "suspected")}>Reopen</button>
         ) : a.status !== "confirmed" ? (

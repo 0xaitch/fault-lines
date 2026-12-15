@@ -129,6 +129,28 @@ export async function zget<T>(pathOrUrl: string, params: Record<string, string> 
   throw new ZerionError(429, "Zerion is rate limiting this key; try again in a minute");
 }
 
+/** POST/PATCH/DELETE to Zerion (webhook subscriptions). No retries: these are user actions, shown as they fail. */
+export async function zsend<T>(method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T | null> {
+  if (!hasZerionKey()) throw new ZerionError(401, "ZERION_API_KEY is not set");
+  const res = await slot(() =>
+    fetch(`${BASE}${path}`, {
+      method,
+      headers: { authorization: auth(), accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(25_000),
+    }),
+  );
+  readLimits(res.headers);
+  if (res.ok) return res.status === 204 ? null : ((await res.json().catch(() => null)) as T | null);
+  let detail = res.statusText;
+  try {
+    const b = (await res.json()) as { errors?: { title?: string; detail?: string }[] };
+    detail = b.errors?.[0]?.detail ?? b.errors?.[0]?.title ?? detail;
+  } catch { /* not JSON */ }
+  throw new ZerionError(res.status, detail);
+}
+
 /* ---------------- raw shapes (only the fields used) ---------------- */
 
 interface ZFungible {
