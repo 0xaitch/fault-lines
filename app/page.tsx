@@ -6,9 +6,14 @@ import { ago, api, pct, usd } from "./_ui/client";
 import { SampleBanner } from "./_ui/sample-banner";
 
 interface MapData {
-  rows: MapRow[]; wallets: number; orgs: number; scanned: number; watchedUsd: number; inAppsUsd: number; oldest: string | null; sample: boolean;
+  rows: MapRow[]; health: Record<string, { level: string; note: string }>; wallets: number; orgs: number; scanned: number; watchedUsd: number; inAppsUsd: number; oldest: string | null; sample: boolean;
   quota: { tier: string | null; dayLimit: number | null; dayRemaining: number | null; advancedLimit: number | null; advancedRemaining: number | null; resetsInSec: number | null; seenAt: string } | null;
 }
+
+const HEALTH: Record<string, { label: string; cls: string }> = {
+  ok: { label: "steady", cls: "tag ok" }, watch: { label: "watch", cls: "tag mid" },
+  suspected: { label: "suspected exploit", cls: "tag bad" }, confirmed: { label: "hacked", cls: "tag bad" },
+};
 
 /** "124 of 300 Zerion requests left today (demo tier), resets in about 13 hours" */
 function quotaLine(q: NonNullable<MapData["quota"]>): string {
@@ -113,23 +118,24 @@ export default function MapPage() {
             ) : (
               <div className="scroll">
                 <table className="stack">
-                  <thead><tr><th>App</th><th>Watched money</th><th>Wallets</th><th>Biggest share</th><th>Chains</th><th /></tr></thead>
+                  <thead><tr><th>App</th><th>Health</th><th>Watched money</th><th>Wallets</th><th>Biggest share</th><th>Chains</th><th /></tr></thead>
                   <tbody>
                     {rows.map((r) => (
                       <tr key={r.dappId}>
                         <td><b>{r.dappName}</b></td>
+                        <td data-l="Health">{data.health[r.dappId] ? <Link href="/alerts" className={HEALTH[data.health[r.dappId].level]?.cls ?? "tag"} title={data.health[r.dappId].note} style={{ textDecoration: "none" }}>{HEALTH[data.health[r.dappId].level]?.label ?? data.health[r.dappId].level}</Link> : <span className="muted small">not watched</span>}</td>
                         <td className="n" data-l="Watched money">{usd(r.valueUsd)}</td>
                         <td className="n" data-l="Wallets">{r.wallets} <span className="muted small">· {r.orgs} org{r.orgs > 1 ? "s" : ""}</span></td>
                         <td data-l="Biggest share">{r.top ? <>{r.top.org} <span className={r.top.share >= 0.2 ? "tag bad" : "tag"}>{pct(r.top.share)}</span></> : "–"}</td>
                         <td className="small muted" data-l="Chains">{r.chains.join(", ")}</td>
-                        <td><Link className="btn small" href={`/drill/${encodeURIComponent(r.dappId)}`}>What-if drill</Link></td>
+                        <td><Link className="btn small" href={`/drill/${encodeURIComponent(r.dappId)}${["suspected", "confirmed"].includes(data.health[r.dappId]?.level) ? "?mode=incident" : ""}`}>{["suspected", "confirmed"].includes(data.health[r.dappId]?.level) ? "Incident drill" : "What-if drill"}</Link></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-            <p className="small muted" style={{ marginTop: 10 }}>Biggest share: the organisation with the largest part of its own watched money in that app. Loans are left out, since debt isn&apos;t money at risk.</p>
+            <p className="small muted" style={{ marginTop: 10 }}>Biggest share: the organisation with the largest part of its own watched money in that app. Loans are left out, since debt isn&apos;t money at risk. Health comes from the price checks and hack list on the <Link href="/alerts">Alerts</Link> page.</p>
           </div>
         )}
       </main>

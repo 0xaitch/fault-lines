@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { Fragment, Suspense, useEffect, useMemo, useState } from "react";
 import { opener } from "@/lib/radar/opener";
 import { scoreExposure, type ScoreBreakdown } from "@/lib/radar/score";
 import type { CheckedApproval, Exposure } from "@/lib/radar/types";
@@ -15,7 +15,12 @@ const FACTOR_LABEL: Record<string, string> = {
 };
 
 export default function DrillPage() {
+  return <Suspense><Drill /></Suspense>;
+}
+
+function Drill() {
   const { dappId } = useParams<{ dappId: string }>();
+  const incident = useSearchParams().get("mode") === "incident";
   const [data, setData] = useState<DrillData | null>(null);
   const [error, setError] = useState("");
   const [checks, setChecks] = useState<Record<string, CheckedApproval[] | "failed">>({});
@@ -57,9 +62,9 @@ export default function DrillPage() {
       const failed = per.some((c) => c === "failed");
       const approvals = done ? per.flatMap((c) => (Array.isArray(c) ? c : [])) : null;
       const s: ScoreBreakdown = scoreExposure(e, approvals);
-      return { e, approvals, done, failed, s, message: opener(e, data.dappName, approvals) };
+      return { e, approvals, done, failed, s, message: opener(e, data.dappName, approvals, incident ? "incident" : "drill") };
     }).sort((a, b) => b.s.score - a.s.score);
-  }, [data, checks]);
+  }, [data, checks, incident]);
 
   const checked = data ? data.exposures.flatMap((e) => e.wallets).filter((w) => checks[w] !== undefined).length : 0;
   const totalWallets = data ? data.exposures.reduce((n, e) => n + e.wallets.length, 0) : 0;
@@ -79,7 +84,12 @@ export default function DrillPage() {
       <SampleBanner show={!!data?.sample} />
       <main>
         <p className="small"><Link href="/">← Exposure map</Link></p>
-        <h1>If {data?.dappName ?? dappId} were drained right now</h1>
+        {incident && (
+          <div className="panel" style={{ borderColor: "var(--claret)", borderWidth: 2 }} role="note">
+            <b className="warn">Incident in progress.</b> {data?.dappName ?? dappId} has an open exploit alert. Live approvals below can still be drained; reach those organisations first. <Link href="/alerts">See the alert</Link>
+          </div>
+        )}
+        <h1>{incident ? `${data?.dappName ?? dappId} is under attack: who is exposed` : `If ${data?.dappName ?? dappId} were drained right now`}</h1>
         <p className="lede">Who on your watchlist has money inside it, how much of their own money that is, and who still has approvals open to it. Approvals are read from Zerion&apos;s decoded history and confirmed live on-chain.</p>
         {error && <p className="error" role="alert">{error}</p>}
         {data && (

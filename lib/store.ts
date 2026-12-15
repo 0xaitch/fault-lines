@@ -87,6 +87,18 @@ export async function removeWatch(id: string): Promise<void> {
 
 type Cache = Record<string, { at: number; data: unknown }>;
 let memo: Cache | null = null;
+let memoMtime = 0;
+
+/** The local cache file, reloaded when another route (or process) has written it since. */
+async function localCache(): Promise<Cache> {
+  let mtime = 0;
+  try { mtime = (await fs.stat(path.join(DIR, "cache.json"))).mtimeMs; } catch { /* no file yet */ }
+  if (!memo || mtime > memoMtime) {
+    memo = await readJson<Cache>("cache.json", {});
+    memoMtime = mtime;
+  }
+  return memo;
+}
 
 export async function cacheGet<T>(key: string, maxAgeMs: number): Promise<T | null> {
   const s = supabase();
@@ -95,8 +107,7 @@ export async function cacheGet<T>(key: string, maxAgeMs: number): Promise<T | nu
     if (!data || Date.now() - Date.parse(data.fetched_at) > maxAgeMs) return null;
     return data.data as T;
   }
-  memo ??= await readJson<Cache>("cache.json", {});
-  const hit = memo[key];
+  const hit = (await localCache())[key];
   return hit && Date.now() - hit.at <= maxAgeMs ? (hit.data as T) : null;
 }
 
@@ -111,9 +122,9 @@ export async function cacheGetMany<T>(keys: string[], maxAgeMs: number): Promise
     }
     return out;
   }
-  memo ??= await readJson<Cache>("cache.json", {});
+  const all = await localCache();
   for (const k of keys) {
-    const hit = memo[k];
+    const hit = all[k];
     if (hit && Date.now() - hit.at <= maxAgeMs) out.set(k, hit.data as T);
   }
   return out;
@@ -125,7 +136,65 @@ export async function cacheSet(key: string, data: unknown): Promise<void> {
     await s.from("fault_lines_cache").upsert({ key, data, fetched_at: new Date().toISOString() });
     return;
   }
-  memo ??= await readJson<Cache>("cache.json", {});
-  memo[key] = { at: Date.now(), data };
-  await writeJson("cache.json", memo);
+  const all = await localCache();
+  all[key] = { at: Date.now(), data };
+  await writeJson("cache.json", all);
+  try { memoMtime = (await fs.stat(path.join(DIR, "cache.json"))).mtimeMs; } catch { /* ignore */ }
+}
+
+/* ---------------- documents (watched tokens, checks, alerts) ---------------- */
+
+type Docs = Record<string, unknown>;
+const docKey = (kind: string, id: string) => `${kind}:${id}`;
+
+export async function docList<T>(kind: string): Promise<T[]> {
+  const s = supabase();
+  if (s) {
+    const { data, error } = await s.from("fault_lines_docs").select("data").eq("kind", kind).order("updated_at", { ascending: false }).limit(2000);
+    if (error) throw new Error(`${kind} read failed: ${error.message}`);
+    return (data ?? []).map((r) => r.data as T);
+  }
+  const all = await readJson<Docs>("docs.json", {});
+  return Object.entries(all).filter(([k]) => k.startsWith(`${kind}:`)).map(([, v]) => v as T);
+}
+
+export async function docGet<T>(kind: string, id: string): Promise<T | null> {
+  const s = supabase();
+  if (s) {
+    const { data } = await s.from("fault_lines_docs").select("data").eq("kind", kind).eq("id", id).maybeSingle();
+    return (data?.data as T) ?? null;
+  }
+  return ((await readJson<Docs>("docs.json", {}))[docKey(kind, id)] as T) ?? null;
+}
+
+export async function docPut(kind: string, id: string, data: unknown): Promise<void> {
+  const s = supabase();
+  if (s) {
+    const { error } = await s.from("fault_lines_docs").upsert({ kind, id, data, updated_at: new Date().toISOString() });
+    if (error) throw new Error(`${kind} write failed: ${error.message}`);
+    return;
+  }
+  // read-modify-write inside the write queue, so concurrent puts don't drop each other
+  writing = writing.then(async () => {
+    const all = await readJson<Docs>("docs.json", {});
+    all[docKey(kind, id)] = data;
+    await fs.mkdir(DIR, { recursive: true });
+    await fs.writeFile(path.join(DIR, "docs.json"), JSON.stringify(all));
+  });
+  return writing;
+}
+
+export async function docDelete(kind: string, id: string): Promise<void> {
+  const s = supabase();
+  if (s) {
+    await s.from("fault_lines_docs").delete().eq("kind", kind).eq("id", id);
+    return;
+  }
+  writing = writing.then(async () => {
+    const all = await readJson<Docs>("docs.json", {});
+    delete all[docKey(kind, id)];
+    await fs.mkdir(DIR, { recursive: true });
+    await fs.writeFile(path.join(DIR, "docs.json"), JSON.stringify(all));
+  });
+  return writing;
 }

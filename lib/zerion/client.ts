@@ -265,3 +265,27 @@ export async function approvals(address: string, maxPages = 3): Promise<Approval
   }
   return out;
 }
+
+/* ---------------- prices (Phase 2) ---------------- */
+
+export const FUNGIBLE_ID = /^[A-Za-z0-9._-]{2,100}$/;
+
+/** Zerion price chart: "hour" = 10-second points, "day" = 5-minute points over 24h. Standard quota. */
+export async function chart(fungibleId: string, period: "hour" | "day" = "day"): Promise<{ t: number; p: number }[]> {
+  if (!FUNGIBLE_ID.test(fungibleId)) throw new ZerionError(400, "bad fungible id");
+  const body = await zget<{ data: { attributes: { points: [number, number][] } } }>(
+    `/fungibles/${encodeURIComponent(fungibleId)}/charts/${period}`, { currency: "usd" },
+  );
+  return (body.data.attributes.points ?? []).map(([t, p]) => ({ t, p }));
+}
+
+/** The Zerion fungible for a token contract on a chain, or null if Zerion doesn't know it. */
+export async function fungibleByAddress(chain: string, address: string): Promise<{ id: string; symbol: string; name: string } | null> {
+  const body = await zget<{ data: { id: string; attributes: { symbol: string; name: string } }[] }>("/fungibles/", {
+    "filter[implementation_chain_id]": chain,
+    "filter[implementation_address]": address,
+    currency: "usd",
+  });
+  const f = body.data[0];
+  return f ? { id: f.id, symbol: f.attributes.symbol, name: f.attributes.name } : null;
+}

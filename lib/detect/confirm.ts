@@ -1,0 +1,35 @@
+/**
+ * Matching alerts and apps against DefiLlama's hack list. Pure, tested in assess.test.ts.
+ * A DefiLlama protocol id match wins; otherwise names are compared after dropping versions and
+ * filler words ("Aave V3" ~ "AAVE", "Hylo Protocol" ~ "Hylo").
+ */
+import type { Hack } from "./types";
+
+const FILLER = new Set(["protocol", "finance", "fi", "labs", "dao", "exchange", "network", "app", "markets", "market", "the"]);
+
+export function baseName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\(.*?\)/g, " ")
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w && !FILLER.has(w) && !/^v\d+$/.test(w))
+    .join("");
+}
+
+export function sameProtocol(a: string, b: string): boolean {
+  const x = baseName(a);
+  const y = baseName(b);
+  if (x.length < 3 || y.length < 3) return false;
+  return x === y || (Math.min(x.length, y.length) >= 5 && (x.startsWith(y) || y.startsWith(x)));
+}
+
+/** Hacks of this app within `days` around `aroundMs`. */
+export function matchHack(hacks: Hack[], app: { name: string; llamaId?: string | null }, aroundMs: number, days = 3): Hack | null {
+  const win = days * 86400_000;
+  const near = hacks.filter((h) => Math.abs(h.date * 1000 - aroundMs) <= win);
+  return (
+    near.find((h) => app.llamaId && h.defillamaId && String(h.defillamaId) === String(app.llamaId)) ??
+    near.find((h) => sameProtocol(h.name, app.name)) ??
+    null
+  );
+}
