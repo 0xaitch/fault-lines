@@ -6,7 +6,7 @@ The name: a fault line is where the ground cracks first. Fault Lines maps where 
 
 Wallets and explorers answer "what does this wallet hold?". Fault Lines answers the inverted question across many wallets at once: pick any app and see everyone on your list who is exposed to it, ranked by how much they stand to lose, with the approvals they could still be drained through. It's built on the [Zerion API](https://developers.zerion.io).
 
-Phases 1 to 4 are built: the exposure map, the what-if drill, the wallet view, hack detection with alerts, the protocol security layer with protocol leads, and the BD pipeline with on-chain follow-up nudges. The public showcase comes next (see [Roadmap](#roadmap)).
+All five phases are built: the exposure map, the what-if drill, the wallet view, hack detection with alerts, the protocol security layer with protocol leads, the BD pipeline with on-chain follow-up nudges, and the showcase (a public contagion report and a guided demo) (see [Roadmap](#roadmap)).
 
 ---
 
@@ -19,6 +19,8 @@ Phases 1 to 4 are built: the exposure map, the what-if drill, the wallet view, h
 | **Alerts** (`/alerts`) | Is an app on the map being exploited right now? Price and peg checks on each app's tokens, confirmed against DefiLlama's hack list, each alert linking to an incident drill. |
 | **Protocol leads** (`/protocols`) | Which protocols put other teams' money at risk (a single key that can swap the code, a fresh upgrade, no audits, past hacks), ranked by that risk weighted by the watched money inside, each with a first message to the protocol's team. |
 | **Pipeline** (`/pipeline`) | Who you're reaching, by stage, with what to do next first: an incident at their app, their wallet acting after your message, a quiet thread, a follow-up date. Reach and replies per incident. |
+| **Contagion report** (`/report`, published at `/r/<id>`) | A public snapshot: where treasury money sits, the apps many treasuries share, concentration, who controls the contracts, the month's incidents. Publish freezes it under a permanent link with a ready-made post. |
+| **Demo** (`/demo`) | A six-step walkthrough with what to show and say on each screen. |
 | **Wallet view** (`/wallet/<address>`) | One wallet: its positions inside apps, every approval it has granted (confirmed live or revoked on-chain), and a fix list. |
 | **Watchlist** (`/watchlist`) | The wallets to watch, grouped by organisation. Add them by hand or import treasury wallets from DefiLlama's open-source adapters. |
 
@@ -86,6 +88,11 @@ Drill / Protocol leads ──► Add to pipeline ──► Mark as sent ──�
 4. **Nudges**, most urgent first: an incident at the lead's app (other than the one it came from), the lead's wallet acting after your message, a follow-up date reached, no reply after 3 days, a lead not contacted after 2 days. **Done** dismisses one.
 5. **Per incident:** each alert shows how many leads it raised, how many were contacted and how many replied; the pipeline filters to one incident.
 
+### Showcase (Phase 5)
+
+- **Contagion report.** Built from cached data (scans up to 7 days old, alerts, security checks, DefiLlama's hack list), so it costs no Zerion requests. Treasuries are numbered by size ("Treasury 1, 2…") unless the publisher chooses to name them; the "largest single dependence" only counts treasuries with $100K+ in one app. **Publish snapshot** freezes it at `/r/<id>`, a public page with share metadata and no way into the tool; **Take down** removes it. Each comes with a short post built from its own numbers.
+- **Demo.** `/demo` walks through the story in six steps (map, drill, alerts, security, leads and pipeline, report) with talking points, and a checklist for a live demo.
+
 ### Zerion endpoints used
 
 | Endpoint | Used for |
@@ -150,6 +157,7 @@ Set `ZERION_API_KEY`, the two Supabase variables and `FAULT_LINES_TOKEN` in the 
 - **DefiLlama matching is by name** within a protocol family, keeping versions apart ("Aave V3" is not "Aave V4"). A protocol listed under a different name may be missed.
 - **Webhooks on Zerion's free plan** cover one subscription of 5 wallets for 7 days, so the pipeline watches the 5 wallets of the most recently active contacted leads, and **Sync** has to be re-run weekly (and after contacting someone new). Others rely on **Check activity**. Delivery is best-effort; duplicates are ignored by transaction. Webhook delivery hasn't been tested end to end yet: it needs a deployed, whitelisted address.
 - **Activity is a signal, not proof** that your message worked: a treasury may have moved for its own reasons. The pipeline also holds contact details, so reading it needs the access token in production.
+- **The report is a snapshot of watched money only.** Treasuries hold money outside the wallets listed, so shares are of what is watched. A published report is public to anyone with the link once deployed; publishing needs the access token.
 - **Data rights:** check Zerion's developer terms before showing Zerion data to people outside your team.
 
 ---
@@ -160,7 +168,7 @@ Set `ZERION_API_KEY`, the two Supabase variables and `FAULT_LINES_TOKEN` in the 
 - [x] **Phase 2, detection:** price and peg checks (Zerion price charts against ETH), suspected alerts, confirmation from DefiLlama's hack list, alerts page, map health column, incident drills, a Supabase scheduler (SlowMist as a second confirmation source is still to do)
 - [x] **Phase 3, security layer:** who can upgrade each protocol (key, multisig, timelock, governance), recent upgrades, audits and track record; a risk column on the map, a security panel in the drill, and protocol leads
 - [x] **Phase 4, BD layer:** pipeline board, reply tracking per incident, follow-up nudges from Zerion webhooks and on-demand activity checks
-- [ ] **Phase 5, showcase:** public contagion report, demo, Zerion pitch
+- [x] **Phase 5, showcase:** public contagion report, guided demo, and a pitch deck for Zerion (kept outside the repo)
 
 ---
 

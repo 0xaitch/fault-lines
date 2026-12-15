@@ -9,10 +9,14 @@ const LINKS = [
   { href: "/pipeline", label: "Pipeline" },
   { href: "/wallet", label: "Wallet view" },
   { href: "/watchlist", label: "Watchlist" },
+  { href: "/report", label: "Report" },
+  { href: "/demo", label: "Demo" },
 ];
 
 export function Nav() {
   const path = usePathname();
+  // a published report is for outside readers: just the name, no way into the tool
+  if (path.startsWith("/r/")) return <nav className="top" aria-label="Main"><span className="brand">Fault Lines</span></nav>;
   return (
     <nav className="top" aria-label="Main">
       <Link href="/" className="brand">Fault Lines</Link>

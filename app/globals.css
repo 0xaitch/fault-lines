@@ -92,3 +92,29 @@ textarea { resize: vertical; line-height: 1.45; }
   .parts .track { grid-column: 1 / -1; order: 3; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* contagion report */
+.report { max-width: 860px; }
+.report header { margin-bottom: 8px; }
+.report section { margin: 28px 0; }
+.report section > p { max-width: 68ch; }
+.kicker { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--claret); margin-bottom: 6px; }
+.bars { list-style: none; padding: 0; margin: 12px 0; font-size: 15px; }
+.bars li { display: grid; grid-template-columns: minmax(0, 15em) minmax(0, 1fr) 5.5em; grid-template-areas: "name track value"; gap: 4px 12px; align-items: center; padding: 4px 0; }
+.bar-name { grid-area: name; }
+.bar-track { grid-area: track; }
+.bar-value { grid-area: value; }
+.bar-name { font-weight: 600; }
+.bar-note { font-weight: 400; color: var(--mute); font-size: 13px; }
+.bar-track { height: 14px; }
+.bar-track i { display: block; height: 100%; background: var(--teal); border-radius: 0 4px 4px 0; }
+.bar-value { font-variant-numeric: tabular-nums; text-align: right; }
+.method { border-top: 1px solid var(--line); padding-top: 18px; }
+.built { font-weight: 700; color: var(--teal); }
+@media (max-width: 640px) {
+  .bars li { grid-template-columns: minmax(0, 1fr) 5.5em; grid-template-areas: "name value" "track track"; }
+}
+@media print { .top, .banner { display: none; } body { background: #fff; } }
+
+.demo { list-style: none; padding: 0; margin: 0; }
+.demo ul { padding-left: 20px; }
