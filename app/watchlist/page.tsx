@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { WatchEntry } from "@/lib/radar/types";
 import { api, savedToken, saveToken, short } from "../_ui/client";
+import { PageHead } from "../_ui/kit";
 import { SampleBanner } from "../_ui/sample-banner";
 
 interface ListData { entries: WatchEntry[]; sample: boolean; storage: string }
@@ -75,34 +76,21 @@ export default function WatchlistPage() {
     <>
       <SampleBanner show={!!data?.sample} />
       <main>
-        <h1>Watchlist</h1>
-        <p className="lede">The wallets Fault Lines watches, grouped by organisation. Treasuries are DAO, protocol and fund wallets; users are wallets that opted in to alerts.</p>
-        {data && <p className="small muted">{data.entries.length} wallets · {groups.length} organisations · stored in {data.storage}{data.sample && !realCount ? " · showing the sample list until you add your own" : ""}</p>}
+        <PageHead eyebrow="Data" title="Watchlist" sub={data ? `${data.entries.length} wallets · ${groups.length} organisations · stored in ${data.storage}${data.sample && !realCount ? " · sample list until you add your own" : ""}` : "The wallets Fault Lines watches, grouped by organisation."}>
+          <button className="btn" onClick={importLlama} disabled={!!importing}>{importing ? "Importing…" : "Import from DefiLlama"}</button>
+        </PageHead>
         {error && <p className="error" role="alert">{error}</p>}
         {note && <p role="status">{note}</p>}
 
-        <div className="panel" style={{ maxWidth: 720 }}>
-          <h2>Access token</h2>
-          <p className="small muted">Needed when the server sets FAULT_LINES_TOKEN (always in production). Saved in this browser only.</p>
-          <div className="row">
-            <input ref={tokenRef} className="grow" style={{ width: "auto" }} type="password" aria-label="Access token" placeholder="access token" autoComplete="off" />
-            <button className="btn small" onClick={() => { const t = tokenRef.current?.value.trim() ?? ""; saveToken(t); setNote(t ? "Token saved in this browser." : "Token cleared."); }}>Save</button>
+        {importing && (
+          <div className="panel" role="status" aria-live="polite">
+            <div className="row"><b className="grow small">Importing DefiLlama treasuries</b><span className="small muted">{importing.done} of {importing.total || "…"} adapters · {importing.added} wallets added</span></div>
+            <div className="progress"><i style={{ width: `${importing.total ? (importing.done / importing.total) * 100 : 5}%` }} /></div>
           </div>
-        </div>
+        )}
 
-        <div className="panel" style={{ maxWidth: 720 }}>
-          <h2>Import treasuries from DefiLlama</h2>
-          <p className="small muted">Reads the treasury wallets listed in DefiLlama&apos;s open-source adapters (about 120 protocols), up to 5 wallets each. Wallets already on the list are skipped.</p>
-          <button className="btn" onClick={importLlama} disabled={!!importing}>Import treasuries</button>
-          {importing && (
-            <div role="status" aria-live="polite">
-              <div className="progress"><i style={{ width: `${importing.total ? (importing.done / importing.total) * 100 : 5}%` }} /></div>
-              <p className="small">Read {importing.done} of {importing.total || "…"} adapters, {importing.added} wallets added.</p>
-            </div>
-          )}
-        </div>
-
-        <form className="panel" onSubmit={add} style={{ maxWidth: 720 }}>
+        <div className="grid2">
+        <form className="panel" onSubmit={add}>
           <h2>Add wallets by hand</h2>
           <div className="field"><label htmlFor="org">Organisation</label><input id="org" value={org} onChange={(e) => setOrg(e.target.value)} placeholder="Example DAO" required /></div>
           <div className="field">
@@ -115,24 +103,36 @@ export default function WatchlistPage() {
           <div className="field"><label htmlFor="addresses">Addresses</label><textarea id="addresses" rows={4} value={addresses} onChange={(e) => setAddresses(e.target.value)} placeholder="One or more 0x addresses, any separator" required /></div>
           <button className="btn" type="submit" disabled={busy}>Add to watchlist</button>
         </form>
+        <div className="panel">
+          <h2>Access token</h2>
+          <p className="small muted">Needed when the server sets FAULT_LINES_TOKEN (always in production). Saved in this browser only.</p>
+          <div className="row">
+            <input ref={tokenRef} className="grow" style={{ width: "auto" }} type="password" aria-label="Access token" placeholder="Access token" autoComplete="off" />
+            <button className="btn ghost" onClick={() => { const t = tokenRef.current?.value.trim() ?? ""; saveToken(t); setNote(t ? "Token saved in this browser." : "Token cleared."); }}>Save</button>
+          </div>
+          <p className="small muted" style={{ marginTop: 14, marginBottom: 0 }}>Import reads the treasury wallets in DefiLlama&apos;s open-source adapters (about 120 protocols), up to 5 each. Wallets already listed are skipped.</p>
+        </div>
+        </div>
 
         {groups.length > 0 && (
-          <div className="panel scroll">
-            <h2>On the list</h2>
+          <div className="panel flush">
+            <div className="panel-head"><h2 className="grow">On the list <span className="count">{data?.entries.length}</span></h2></div>
+            <div className="scroll">
             <table className="stack">
               <thead><tr><th>Organisation</th><th>Wallet</th><th>Kind</th><th>Source</th><th /></tr></thead>
               <tbody>
                 {groups.flatMap(([name, list]) => list.map((e, i) => (
                   <tr key={e.id}>
-                    <td>{i === 0 ? <b>{name}</b> : null}</td>
+                    <td>{i === 0 ? <span className="name">{name}</span> : null}</td>
                     <td data-l="Wallet"><Link className="mono" href={`/wallet/${e.address}`}>{short(e.address)}</Link></td>
                     <td data-l="Kind">{e.kind}</td>
                     <td className="small muted" data-l="Source">{e.source}</td>
-                    <td>{e.source !== "sample" && <button className="btn small ghost" onClick={() => remove(e.id)} aria-label={`Remove ${short(e.address)} of ${name}`}>Remove</button>}</td>
+                    <td className="go">{e.source !== "sample" && <button className="btn small quiet" onClick={() => remove(e.id)} aria-label={`Remove ${short(e.address)} of ${name}`} title="Remove">✕</button>}</td>
                   </tr>
                 )))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </main>

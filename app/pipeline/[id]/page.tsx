@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Lead, Nudge, Stage } from "@/lib/bd/types";
 import { api, short, txLink, usd } from "../../_ui/client";
+import { PageHead } from "../../_ui/kit";
 
 const STAGES: Stage[] = ["new", "contacted", "replied", "meeting", "won", "lost"];
 const EVENT_LABEL: Record<Lead["events"][number]["type"], string> = { created: "Added", stage: "Stage", message: "Sent", reply: "Reply", note: "Note", activity: "On-chain" };
@@ -73,24 +74,23 @@ export default function LeadPage() {
 
   return (
     <main>
-      <p className="small"><Link href="/pipeline">← Pipeline</Link></p>
-      <div className="row" style={{ alignItems: "flex-start" }}>
-        <div className="grow">
-          <h1 style={{ marginBottom: 4 }}>{lead.name}</h1>
-          <p className="muted">{lead.kind === "protocol" ? `${lead.dappName}'s team` : `${usd(lead.exposedUsd)} in ${lead.dappName}`}{lead.alertId ? " · raised by an incident" : ""} · <Link href={`/drill/${encodeURIComponent(lead.dappId)}${lead.alertId ? "?mode=incident" : ""}`}>drill</Link></p>
-        </div>
-        <div style={{ width: 180 }}>
-          <label htmlFor="stage">Stage</label>
+      <PageHead
+        eyebrow={<><Link href="/pipeline">Pipeline</Link><span aria-hidden>/</span><span>{lead.kind === "protocol" ? "Protocol team" : "Organisation"}</span></>}
+        title={lead.name}
+        sub={<>{lead.kind === "protocol" ? `${lead.dappName}'s team` : `${usd(lead.exposedUsd)} in ${lead.dappName}`}{lead.alertId ? " · raised by an incident" : ""} · <Link href={`/drill/${encodeURIComponent(lead.dappId)}${lead.alertId ? "?mode=incident" : ""}`}>exposure view</Link></>}
+      >
+        <div style={{ width: 170 }}>
+          <label htmlFor="stage" className="sr">Stage</label>
           <select id="stage" value={lead.stage} onChange={(e) => patch({ action: "stage", stage: e.target.value }, "stage")}>{STAGES.map((s) => <option key={s}>{s}</option>)}</select>
         </div>
-      </div>
+      </PageHead>
       {error && <p className="error" role="alert">{error}</p>}
 
       {nudges.length > 0 && (
-        <div className="panel" style={{ borderColor: "var(--claret)" }}>
-          <ul className="flags">
+        <div className="panel flush" style={{ borderColor: "color-mix(in oklab, var(--accent) 45%, transparent)" }}>
+          <ul className="list">
             {nudges.map((n) => (
-              <li key={n.key} className="row"><span className="grow">{n.text}</span><button className="btn small ghost" onClick={() => patch({ action: "dismiss", key: n.key }, "dismiss")}>Done</button></li>
+              <li key={n.key}><span className="tag accent">Do next</span><span className="grow">{n.text}</span><button className="btn small quiet" onClick={() => patch({ action: "dismiss", key: n.key }, "dismiss")}>Done</button></li>
             ))}
           </ul>
         </div>
@@ -121,8 +121,8 @@ export default function LeadPage() {
         <h3>Log a reply or note</h3>
         <div className="row" role="radiogroup" aria-label="What to log" style={{ marginBottom: 8 }}>
           {(["reply", "note"] as const).map((k) => (
-            <label key={k} className="row small" style={{ fontWeight: 400, margin: 0, gap: 6 }}>
-              <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} style={{ width: 18, height: 18 }} /> {k === "reply" ? "Their reply" : "My note"}
+            <label key={k} className="check">
+              <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} /> {k === "reply" ? "Their reply" : "My note"}
             </label>
           ))}
         </div>
@@ -159,7 +159,7 @@ export default function LeadPage() {
           })}
         </ul>
       </div>
-      <p><button className="btn small ghost" onClick={remove}>Delete lead</button></p>
+      <p><button className="btn small quiet" onClick={remove} style={{ color: "var(--crit)" }}>Delete lead</button></p>
     </main>
   );
 }

@@ -18,7 +18,7 @@ function Bars({ items, label }: { items: { name: string; value: number; shown: s
     <ol className="bars" aria-label={label}>
       {items.map((i) => (
         <li key={i.name}>
-          <span className="bar-name">{i.name}{i.note ? <span className="bar-note"> {i.note}</span> : null}</span>
+          <span className="bar-name">{i.name}{i.note ? <span className="bar-note">{i.note}</span> : null}</span>
           <span className="bar-track" title={`${i.name}: ${i.shown}`}><i style={{ width: `${Math.max(1.5, (i.value / max) * 100)}%` }} /></span>
           <b className="bar-value">{i.shown}</b>
         </li>
@@ -32,7 +32,7 @@ export function ReportView({ r, url }: { r: Report; url?: string | null }) {
   return (
     <article className="report">
       <header>
-        <p className="kicker">Fault Lines · contagion report{r.sample ? " · SAMPLE DATA, NOT REAL" : ""}</p>
+        <p className={r.sample ? "kicker sample" : "kicker"}>Fault Lines · contagion report{r.sample ? " · sample data, not real" : ""}</p>
         <h1>{r.title}</h1>
         <p className="lede">
           Where {r.totals.orgs} DAO and protocol treasuries keep their money inside DeFi apps, which apps many of them depend on at once, and how safely those apps are run.
@@ -52,16 +52,16 @@ export function ReportView({ r, url }: { r: Report; url?: string | null }) {
         <p>Watched treasury money by app, largest first. Loans are left out: debt isn&apos;t money at risk.</p>
         <Bars label="Watched money by app" items={r.apps.slice(0, 10).map((a) => ({
           name: a.dappName, value: a.valueUsd, shown: usd(a.valueUsd),
-          note: <>· {a.orgs} treasur{a.orgs === 1 ? "y" : "ies"}{a.risk && a.risk.risk !== null ? <> · <span className={RISK[a.risk.label]}>{a.risk.label} risk{a.risk.partial ? "*" : ""}</span></> : null}{a.incident ? <> · <span className="tag bad">{a.incident === "confirmed" ? "hacked" : "suspected exploit"}</span></> : null}</>,
+          note: <><span>{a.orgs} treasur{a.orgs === 1 ? "y" : "ies"}</span>{a.risk && a.risk.risk !== null ? <span className={`${RISK[a.risk.label]}${a.risk.partial ? " est" : ""}`}>{a.risk.label} risk{a.risk.partial ? "*" : ""}</span> : null}{a.incident ? <span className="tag bad">{a.incident === "confirmed" ? "hacked" : "suspected exploit"}</span> : null}</>,
         }))} />
-        {r.apps.some((a) => a.risk?.partial) && <p className="small muted">* Risk from track record only (audits, past hacks, age); the app&apos;s contracts weren&apos;t read.</p>}
+        {r.apps.some((a) => a.risk?.partial) && <p className="small muted">* Outlined: risk from track record only (audits, past hacks, age); the app&apos;s contracts weren&apos;t read.</p>}
       </section>
 
       {r.hotspots.length > 0 && (
         <section>
           <h2>The fault lines</h2>
           <p>Apps that three or more treasuries depend on at the same time. A failure in one of these doesn&apos;t hit one treasury: it hits all of them at once.</p>
-          <Bars label="Apps shared by three or more treasuries" items={r.hotspots.map((h) => ({ name: h.dappName, value: h.orgs, shown: `${h.orgs} treasuries`, note: <>· {usd(h.valueUsd)}{h.risk ? <> · <span className={RISK[h.risk]}>{h.risk} risk</span></> : null}</> }))} />
+          <Bars label="Apps shared by three or more treasuries" items={r.hotspots.map((h) => ({ name: h.dappName, value: h.orgs, shown: `${h.orgs} treasuries`, note: <><span>{usd(h.valueUsd)}</span>{h.risk ? <span className={RISK[h.risk]}>{h.risk} risk</span> : null}</> }))} />
         </section>
       )}
 

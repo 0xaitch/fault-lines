@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon, PageHead } from "../_ui/kit";
 
 /**
  * A guided walkthrough for showing Fault Lines to someone (a demo call, a recording, a pitch).
@@ -52,25 +53,27 @@ const STEPS: { title: string; href: string; open: string; show: string[]; say: s
 export default function DemoPage() {
   return (
     <main>
-      <h1>Demo</h1>
-      <p className="lede">A six-step walkthrough, about five minutes. Each step opens the real screen; the notes say what to point at and what to say. Open each in a new tab and keep this one as your script.</p>
+      <PageHead eyebrow="Share" title="Demo script" sub="Six steps, about five minutes. Each opens the real screen in a new tab; keep this one as your script." />
       <ol className="demo">
         {STEPS.map((s, i) => (
           <li key={s.title} className="panel">
-            <div className="row" style={{ alignItems: "flex-start" }}>
-              <h2 className="grow" style={{ margin: 0 }}><span className="muted">{i + 1}.</span> {s.title}</h2>
-              <Link className="btn small" href={s.href} target="_blank">Open {s.open}</Link>
+            <span className="step-n" aria-hidden>{i + 1}</span>
+            <div>
+              <div className="row" style={{ alignItems: "center" }}>
+                <h2 className="grow" style={{ margin: 0, fontSize: 17 }}><span className="sr">Step {i + 1}: </span>{s.title}</h2>
+                <Link className="btn small ghost" href={s.href} target="_blank" aria-label={`Open ${s.open} in a new tab`}>Open <Icon name="external" size={13} /></Link>
+              </div>
+              <ul>
+                {s.show.map((x) => <li key={x}>{x}</li>)}
+              </ul>
+              <div className="draft"><span className="small muted" style={{ display: "block", marginBottom: 4, fontWeight: 550 }}>Say</span>{s.say}</div>
             </div>
-            <ul className="small" style={{ margin: "10px 0" }}>
-              {s.show.map((x) => <li key={x}>{x}</li>)}
-            </ul>
-            <div className="draft">{s.say}</div>
           </li>
         ))}
       </ol>
       <div className="panel">
         <h2>Before a live demo</h2>
-        <ul className="small">
+        <ul className="small muted" style={{ paddingLeft: 18, margin: 0 }}>
           <li>Scan the watchlist the day before: scans are cached for a day, and the demo key allows 75 new wallets a day.</li>
           <li>Run <b>Check protocol security</b> on the map and a detection check on Alerts, so every column has data.</li>
           <li>Pick a drill with live approvals to show: the “with live approvals” number on the drill says which.</li>

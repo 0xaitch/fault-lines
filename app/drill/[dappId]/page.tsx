@@ -7,10 +7,10 @@ import { scoreExposure, type ScoreBreakdown } from "@/lib/radar/score";
 import type { CheckedApproval, Exposure } from "@/lib/radar/types";
 import type { ContractCandidate, ProtocolSecurity } from "@/lib/security/types";
 import { addrLink, ago, api, pct, short, txLink, usd } from "../../_ui/client";
+import { Empty, Explain, fromControl, Icon, PageHead, RiskBadge } from "../../_ui/kit";
 import { SampleBanner } from "../../_ui/sample-banner";
 
 interface SecData { dappName: string; security: ProtocolSecurity | null; fresh: boolean; candidates?: ContractCandidate[]; opener: string | null; sample?: boolean }
-const RISK: Record<string, string> = { high: "tag bad", medium: "tag mid", low: "tag ok", unknown: "tag" };
 const CHAINS = ["ethereum", "base", "arbitrum", "optimism", "polygon", "binance-smart-chain", "avalanche", "xdai", "linea", "scroll"];
 
 interface DrillData { dappId: string; dappName: string; exposures: Exposure[]; scanned: number; wallets: number; sample: boolean }
@@ -18,6 +18,8 @@ interface DrillData { dappId: string; dappName: string; exposures: Exposure[]; s
 const FACTOR_LABEL: Record<string, string> = {
   approvals: "Open approvals", security: "Protocol security", share: "Share of their money", dollars: "Dollar size", path: "How it's exposed", fit: "Fit with your firm",
 };
+const CONTROL_LABEL: Record<string, string> = { key: "Single key", multisig: "Multisig", timelock: "Timelock", governance: "Governance vote", contract: "Unidentified contract", unknown: "Unreadable", fixed: "Not upgradeable" };
+const CONTROL_TONE: Record<string, string> = { key: "tag bad", multisig: "tag mid", contract: "tag mid", unknown: "tag", timelock: "tag", governance: "tag", fixed: "tag ok" };
 
 export default function DrillPage() {
   return <Suspense><Drill /></Suspense>;
@@ -107,6 +109,7 @@ function Drill() {
   const totalWallets = data ? data.exposures.reduce((n, e) => n + e.wallets.length, 0) : 0;
   const atStake = rows.reduce((n, r) => n + r.e.exposedUsd, 0);
   const withLive = rows.filter((r) => r.approvals?.some((a) => a.status === "live")).length;
+  const name = data?.dappName ?? sec?.dappName ?? dappId;
 
   async function copy(text: string, key: string) {
     try {
@@ -120,176 +123,213 @@ function Drill() {
     <>
       <SampleBanner show={!!data?.sample} />
       <main>
-        <p className="small"><Link href="/">← Exposure map</Link></p>
+        <PageHead
+          eyebrow={<><Link href="/">Exposure map</Link><span aria-hidden>/</span><span>{incident ? "Incident" : "What-if"}</span></>}
+          title={name}
+          sub={incident ? "Under attack now. Organisations with live approvals can still be drained: reach them first." : "If this app were drained right now: who on your watchlist is exposed, how much of their money that is, and who can still be drained."}
+        >
+          {sec?.security && <RiskBadge label={sec.security.label} risk={sec.security.risk} partial={sec.security.partial} />}
+          <a className="btn ghost" href="#security">Protocol security</a>
+        </PageHead>
+
         {incident && (
-          <div className="panel" style={{ borderColor: "var(--claret)", borderWidth: 2 }} role="note">
-            <b className="warn">Incident in progress.</b> {data?.dappName ?? dappId} has an open exploit alert. Live approvals below can still be drained; reach those organisations first. <Link href="/alerts">See the alert</Link>
+          <div className="callout crit" role="note">
+            <span className="tag bad">Incident</span>
+            <p className="grow">{name} has an open exploit alert. Live approvals below can still be drained.</p>
+            <Link className="btn small ghost" href="/alerts">See the alert</Link>
           </div>
         )}
-        <h1>{incident ? `${data?.dappName ?? dappId} is under attack: who is exposed` : `If ${data?.dappName ?? dappId} were drained right now`}</h1>
-        <p className="lede">Who on your watchlist has money inside it, how much of their own money that is, and who still has approvals open to it. Approvals are read from Zerion&apos;s decoded history and confirmed live on-chain.</p>
         {error && <p className="error" role="alert">{error}</p>}
         {data && (
           <div className="stats">
-            <div><b>{rows.length}</b><span>organisations exposed</span></div>
-            <div><b>{usd(atStake)}</b><span>at stake</span></div>
-            <div><b>{withLive}</b><span>with live approvals</span></div>
-            <div><b>{checked} / {totalWallets}</b><span>wallets checked</span></div>
+            <div><b>{rows.length}</b><span>Organisations exposed</span></div>
+            <div><b>{usd(atStake)}</b><span>At stake</span></div>
+            <div className={withLive ? "crit" : undefined}><b>{checked < totalWallets && !withLive ? "…" : withLive}</b><span>With live approvals</span></div>
+            <div><b>{checked} / {totalWallets}</b><span>Wallets checked on-chain</span></div>
           </div>
         )}
         {data && data.scanned < data.wallets && (
-          <p className="small muted">{data.wallets - data.scanned} watchlist wallets haven&apos;t been scanned in the last day and aren&apos;t included. <Link href="/">Scan from the map.</Link></p>
+          <p className="small muted">{data.wallets - data.scanned} watchlist wallets weren&apos;t scanned in the last day and aren&apos;t included. <Link href="/">Scan from the map.</Link></p>
         )}
-        {data && rows.length === 0 && <div className="panel empty"><p>No one on your watchlist has money in this app.</p></div>}
+        {data && rows.length === 0 && <Empty title="No exposure">No one on your watchlist has money in this app.</Empty>}
         {rows.length > 0 && (
-          <div className="panel scroll">
-            <table className="stack">
-              <thead><tr><th>Organisation</th><th>Exposed</th><th>Of their money</th><th>Live approvals</th><th>Score</th><th /></tr></thead>
-              <tbody>
-                {rows.map(({ e, approvals, done, failed, s, message }) => {
-                  const live = (approvals ?? []).filter((a) => a.status === "live");
-                  const isOpen = open === e.org;
-                  return (
-                    <Fragment key={e.org}>
-                      <tr className={isOpen ? "open" : undefined}>
-                        <td><b>{e.org}</b><div className="small muted">{e.wallets.length} wallet{e.wallets.length > 1 ? "s" : ""} · {e.types.join(", ")}</div></td>
-                        <td className="n" data-l="Exposed">{usd(e.exposedUsd)}</td>
-                        <td className="n" data-l="Of their money">{pct(e.share)}</td>
-                        <td data-l="Live approvals">{!done ? <span className="muted small">checking…</span> : live.length ? <span className="warn">{live.length} · {usd(s.atRiskUsd)}</span> : <span className="muted">none{failed ? " (some checks failed)" : ""}</span>}</td>
-                        <td data-l="Score"><span className={`score ${!done ? "wait" : s.score >= 70 ? "hi" : ""}`}>{s.score}</span></td>
-                        <td><button className="btn small ghost" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : e.org)}>{isOpen ? "Close" : "Details"}</button></td>
-                      </tr>
-                      {isOpen && (
-                        <tr className="open">
-                          <td colSpan={6}>
-                            <h3>Positions in {data!.dappName}</h3>
-                            <ul className="small">
-                              {e.positions.map((p, i) => (
-                                <li key={i}>{p.name} · {usd(p.valueUsd)} · {p.chain}</li>
-                              ))}
-                            </ul>
-                            <p className="small">Wallet view: {e.wallets.map((w, i) => <Fragment key={w}>{i ? ", " : ""}<Link href={`/wallet/${w}`} className="mono">{short(w)}</Link></Fragment>)}</p>
-                            <h3>Approvals given through {data!.dappName}</h3>
-                            {!approvals ? <p className="small muted">Checking…</p> : approvals.length === 0 ? <p className="small muted">None found in recent history.</p> : (
-                              <ul className="small">
-                                {approvals.map((a) => {
-                                  const link = txLink(a.chain, a.txHash);
-                                  return (
-                                    <li key={`${a.chain}${a.tokenAddress}${a.spender}`}>
-                                      <span className={a.status === "live" ? "tag bad" : "tag"}>{a.status}</span>{" "}
-                                      {a.unlimited ? "Unlimited" : a.allowance !== null ? a.allowance.toLocaleString(undefined, { maximumFractionDigits: 2 }) : ""} {a.symbol} to <span className="mono">{short(a.spender)}</span>
-                                      {a.status === "live" ? <> · {usd(a.atRiskUsd)} pullable</> : null} · given {ago(a.minedAt)}
-                                      {link && !data!.sample ? <> · <a href={link} target="_blank" rel="noreferrer">transaction</a></> : null}
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                            )}
-                            <h3>Why this score</h3>
-                            <div className="parts">
-                              {s.parts.map((p) => (
-                                <Fragment key={p.factor}>
-                                  <span>{FACTOR_LABEL[p.factor]} <span className="muted">· {p.note}</span></span>
-                                  <div className="track"><i style={{ width: `${p.weight ? (p.points / p.weight) * 100 : 0}%` }} /></div>
-                                  <b>{Math.round(p.points)}/{Math.round(p.weight)}</b>
-                                </Fragment>
-                              ))}
-                            </div>
-                            <h3>First message</h3>
-                            <div className="draft">{message}</div>
-                            <p style={{ marginTop: 10 }}>
-                              <button className="btn small" onClick={() => copy(message, e.org)}>{copied === e.org ? "Copied" : "Copy message"}</button>{" "}
-                              {inPipeline[e.org] ? <Link className="btn small ghost" href={`/pipeline/${inPipeline[e.org]}`}>In pipeline →</Link> : <button className="btn small ghost" onClick={() => addLead(e, message)}>Add to pipeline</button>}
-                            </p>
-                          </td>
+          <div className="panel flush">
+            <div className="panel-head"><h2 className="grow">Exposed organisations <span className="count">ranked by score</span></h2></div>
+            <div className="scroll">
+              <table className="stack">
+                <thead><tr><th>Organisation</th><th className="n">Exposed</th><th>Of their money</th><th>Live approvals</th><th>Score</th><th aria-hidden /></tr></thead>
+                <tbody>
+                  {rows.map(({ e, approvals, done, failed, s, message }) => {
+                    const live = (approvals ?? []).filter((a) => a.status === "live");
+                    const isOpen = open === e.org;
+                    const toggle = () => setOpen(isOpen ? null : e.org);
+                    return (
+                      <Fragment key={e.org}>
+                        <tr className={`click${isOpen ? " open" : ""}${live.length ? " flag" : ""}`} onClick={(ev) => !fromControl(ev) && toggle()}>
+                          <td><span className="name">{e.org}</span><span className="sub2">{e.wallets.length} wallet{e.wallets.length > 1 ? "s" : ""} · {e.types.join(", ")}</span></td>
+                          <td className="n" data-l="Exposed">{usd(e.exposedUsd)}</td>
+                          <td data-l="Of their money" style={{ minWidth: 110 }}>{pct(e.share)}<span className="meter" aria-hidden><i style={{ width: `${Math.min(100, e.share * 100)}%` }} /></span></td>
+                          <td data-l="Live approvals">{!done ? <span className="dotlabel">Checking…</span> : live.length ? <span className="tag bad">{live.length} live · {usd(s.atRiskUsd)}</span> : <span className="dotlabel ok">None{failed ? " (some checks failed)" : ""}</span>}</td>
+                          <td data-l="Score"><span className={`score ${!done ? "wait" : s.score >= 70 ? "hi" : ""}`}>{s.score}</span></td>
+                          <td className="go"><button className="chev" aria-expanded={isOpen} aria-label={`${isOpen ? "Hide" : "Show"} details for ${e.org}`} onClick={toggle}>›</button></td>
                         </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
+                        {isOpen && (
+                          <tr className="detail">
+                            <td colSpan={6}>
+                              <div className="detail-grid">
+                                <div>
+                                  <h3>Positions in {data!.dappName}</h3>
+                                  <ul>{e.positions.map((p, i) => <li key={i} className="row" style={{ gap: 8 }}><span className="grow">{p.name} <span className="muted">· {p.chain}</span></span><b style={{ fontWeight: 600 }}>{usd(p.valueUsd)}</b></li>)}</ul>
+                                  <p className="small muted" style={{ marginTop: 8 }}>Wallets: {e.wallets.map((w, i) => <Fragment key={w}>{i ? ", " : ""}<Link href={`/wallet/${w}`} className="mono">{short(w)}</Link></Fragment>)}</p>
+                                </div>
+                                <div>
+                                  <h3>Approvals given through {data!.dappName}</h3>
+                                  {!approvals ? <p className="small muted">Checking…</p> : approvals.length === 0 ? <p className="small muted">None found in recent history.</p> : (
+                                    <ul>
+                                      {approvals.map((a) => {
+                                        const link = txLink(a.chain, a.txHash);
+                                        return (
+                                          <li key={`${a.chain}${a.tokenAddress}${a.spender}`}>
+                                            <span className={a.status === "live" ? "tag bad" : "tag"}>{a.status}</span>{" "}
+                                            {a.unlimited ? "Unlimited" : a.allowance !== null ? a.allowance.toLocaleString(undefined, { maximumFractionDigits: 2 }) : ""} {a.symbol} to <span className="mono">{short(a.spender)}</span>
+                                            <span className="sub2" style={{ display: "block" }}>{a.status === "live" ? <><b style={{ color: "var(--crit)" }}>{usd(a.atRiskUsd)} pullable</b> · </> : null}given {ago(a.minedAt)}{link && !data!.sample ? <> · <a href={link} target="_blank" rel="noreferrer">transaction</a></> : null}</span>
+                                          </li>
+                                        );
+                                      })}
+                                    </ul>
+                                  )}
+                                </div>
+                                <div className="wide">
+                                  <h3>Why this score</h3>
+                                  <div className="parts">
+                                    {s.parts.map((p) => (
+                                      <Fragment key={p.factor}>
+                                        <span className="part-l"><b>{FACTOR_LABEL[p.factor]}</b><small>{p.note}</small></span>
+                                        <div className="track"><i style={{ width: `${p.weight ? (p.points / p.weight) * 100 : 0}%` }} /></div>
+                                        <b>{Math.round(p.points)}/{Math.round(p.weight)}</b>
+                                      </Fragment>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div className="wide">
+                                  <h3>First message</h3>
+                                  <div className="draft">{message}</div>
+                                  <div className="row" style={{ marginTop: 12 }}>
+                                    <button className="btn small" onClick={() => copy(message, e.org)}>{copied === e.org ? "Copied" : "Copy message"}</button>
+                                    {inPipeline[e.org] ? <Link className="btn small ghost" href={`/pipeline/${inPipeline[e.org]}`}>In pipeline <Icon name="arrow" size={14} /></Link> : <button className="btn small ghost" onClick={() => addLead(e, message)}>Add to pipeline</button>}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
-        <SecurityPanel sec={sec} busy={secBusy} error={secError} extra={extra} setExtra={setExtra} onCheck={checkSecurity} copied={copied === "protocol"} onCopy={(t) => copy(t, "protocol")} fallbackName={data?.dappName ?? dappId} />
+        <SecurityPanel sec={sec} busy={secBusy} error={secError} extra={extra} setExtra={setExtra} onCheck={checkSecurity} copied={copied === "protocol"} onCopy={(t) => copy(t, "protocol")} name={name} />
+        <Explain>
+          <p>Approvals are read from Zerion&apos;s decoded transaction history and confirmed live on-chain right now. &quot;Pullable&quot; is what the spender could move today: the smaller of the allowance and the wallet&apos;s balance.</p>
+          <p>The score weighs live approvals, how safely the protocol is run, the share of the organisation&apos;s own money, dollar size, how the money is exposed and fit with your firm.</p>
+        </Explain>
       </main>
     </>
   );
 }
 
-function SecurityPanel({ sec, busy, error, extra, setExtra, onCheck, copied, onCopy, fallbackName }: {
+function SecurityPanel({ sec, busy, error, extra, setExtra, onCheck, copied, onCopy, name }: {
   sec: SecData | null; busy: boolean; error: string; extra: { chain: string; address: string };
   setExtra: (x: { chain: string; address: string }) => void; onCheck: (c?: { chain: string; address: string }) => void;
-  copied: boolean; onCopy: (t: string) => void; fallbackName: string;
+  copied: boolean; onCopy: (t: string) => void; name: string;
 }) {
   const s = sec?.security ?? null;
-  const name = sec?.dappName ?? fallbackName;
   return (
-    <section id="security" className="panel" aria-labelledby="sec-h">
-      <div className="row" style={{ marginBottom: 8 }}>
-        <h2 id="sec-h" className="grow" style={{ margin: 0 }}>How safe is {name}?</h2>
-        {s && <span className={RISK[s.label]}>{s.label} risk{s.risk !== null ? ` · ${s.risk}/100` : ""}{s.partial && s.risk !== null ? " (track record only)" : ""}</span>}
+    <section id="security" className="panel flush" aria-labelledby="sec-h" style={{ marginTop: 24, scrollMarginTop: 80 }}>
+      <div className="panel-head">
+        <h2 id="sec-h" className="grow">Protocol security {s && <span className="count">checked {ago(s.checkedAt)}</span>}</h2>
+        {s && <RiskBadge label={s.label} risk={s.risk} partial={s.partial} />}
         <button className="btn small ghost" onClick={() => onCheck()} disabled={busy}>{busy ? "Checking…" : s ? "Check again" : "Check now"}</button>
       </div>
-      <p className="small muted">Who can swap the code of the contracts holding this money, how recently it changed, audits and past hacks. Read from the chain, Blockscout and DefiLlama; no Zerion requests. Contracts come from where watched positions sit (Zerion&apos;s pool address) and the spenders wallets approved through the app.{s ? ` Checked ${ago(s.checkedAt)}.` : ""}</p>
-      {error && <p className="error" role="alert">{error}</p>}
-      {!s && sec && <p className="muted">Not checked yet{sec.candidates?.length ? `; ${sec.candidates.length} contract${sec.candidates.length > 1 ? "s" : ""} found to check` : "; no contracts found yet, so add one below or rescan to pick up pool addresses"}.</p>}
-      {s && (
-        <>
-          <div className="parts">
-            {s.factors.map((f) => (
-              <Fragment key={f.key}>
-                <span>{f.label} <span className="muted">· {f.note}</span></span>
-                <div className="track">{f.points !== null && <i style={{ width: `${f.weight ? (f.points / f.weight) * 100 : 0}%` }} />}</div>
-                <b>{f.points === null ? "–" : `${Math.round(f.points)}/${f.weight}`}</b>
-              </Fragment>
-            ))}
+      <div style={{ padding: "16px 20px" }}>
+        {error && <p className="error" role="alert">{error}</p>}
+        {!s && sec && <p className="muted" style={{ margin: 0 }}>Not checked yet{sec.candidates?.length ? `. ${sec.candidates.length} contract${sec.candidates.length > 1 ? "s" : ""} found to check.` : ". No contracts found yet: add one below, or rescan to pick up pool addresses."}</p>}
+        {s && (
+          <div className="detail-grid" style={{ paddingTop: 0 }}>
+            <div className="wide">
+              <h3>Risk factors</h3>
+              <div className="parts">
+                {s.factors.map((f) => (
+                  <Fragment key={f.key}>
+                    <span className="part-l"><b>{f.label}</b><small>{f.note}</small></span>
+                    <div className="track">{f.points !== null && <i style={{ width: `${f.weight ? (f.points / f.weight) * 100 : 0}%` }} />}</div>
+                    <b>{f.points === null ? "–" : `${Math.round(f.points)}/${f.weight}`}</b>
+                  </Fragment>
+                ))}
+              </div>
+              {s.partial && <p className="small muted" style={{ marginTop: 8 }}>Estimate from track record only: no contracts could be read.</p>}
+            </div>
+            <div className="wide">
+              <h3>Contracts <span style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>· who can change the code</span></h3>
+              {s.contracts.length === 0 ? <p className="small muted">None found on chains we can read.</p> : (
+                <ul className="flags small">
+                  {s.contracts.map((c) => {
+                    const link = s.sample ? null : addrLink(c.chain, c.address);
+                    const last = c.upgrades?.[0];
+                    return (
+                      <li key={c.chain + c.address} className="row" style={{ alignItems: "flex-start", gap: 14 }}>
+                        <span className={CONTROL_TONE[c.control.kind] ?? "tag"} style={{ minWidth: 120 }}>{CONTROL_LABEL[c.control.kind] ?? c.control.kind}</span>
+                        <div className="grow" style={{ flexBasis: 300 }}>
+                          <b style={{ fontWeight: 600 }}>{c.name ?? "Unnamed contract"}</b> <span className="muted">· {c.chain} · </span>{link ? <a className="mono" href={link} target="_blank" rel="noreferrer">{short(c.address)}</a> : <span className="mono">{short(c.address)}</span>}
+                          {c.verified === false && <span className="chip bad" style={{ marginLeft: 8 }}>unverified source</span>}
+                          {c.control.path.length > 0 && <div className="muted">{c.control.path.join(" → ")}</div>}
+                          <div className="muted">{c.why}{c.upgrades === null ? " · upgrade history not readable" : c.control.kind !== "fixed" ? ` · ${c.upgrades.length} upgrade${c.upgrades.length === 1 ? "" : "s"}${last ? `, last ${ago(last.at)}` : ""}` : ""}</div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            {(s.hacks.length > 0 || s.llama) && (
+              <div className="wide">
+                <h3>Track record</h3>
+                <p className="small" style={{ margin: 0 }}>
+                  {s.llama ? <>DefiLlama lists <b>{s.llama.name}</b>{s.llama.category ? `, ${s.llama.category}` : ""}{s.llama.audits !== null ? `, ${s.llama.audits} audit${s.llama.audits === 1 ? "" : "s"}` : ""}{s.llama.forkedFrom.length ? `, forked from ${s.llama.forkedFrom.join(", ")}` : ""}. </> : null}
+                  {s.llama?.auditLinks.map((l, i) => <Fragment key={l}><a href={l} target="_blank" rel="noreferrer">audit {i + 1}</a>{" "}</Fragment>)}
+                </p>
+                {s.hacks.length > 0 && <div className="chips">{s.hacks.map((h) => <span key={h.name + h.date} className="chip bad">{h.name} · {new Date(h.date).getFullYear()}{h.amountUsd ? ` · ${usd(h.amountUsd)}` : ""}</span>)}</div>}
+              </div>
+            )}
+            {sec?.opener && (
+              <div className="wide">
+                <h3>Message to the {name} team</h3>
+                <div className="draft">{sec.opener}</div>
+                <button className="btn small" style={{ marginTop: 12 }} onClick={() => onCopy(sec.opener!)}>{copied ? "Copied" : "Copy message"}</button>
+              </div>
+            )}
           </div>
-          <h3>Contracts</h3>
-          {s.contracts.length === 0 ? <p className="small muted">None found on chains we can read.</p> : (
-            <ul className="flags small">
-              {s.contracts.map((c) => {
-                const link = s.sample ? null : addrLink(c.chain, c.address);
-                const last = c.upgrades?.[0];
-                return (
-                  <li key={c.chain + c.address}>
-                    <b>{c.name ?? "Unnamed contract"}</b> on {c.chain} · {link ? <a className="mono" href={link} target="_blank" rel="noreferrer">{short(c.address)}</a> : <span className="mono">{short(c.address)}</span>}
-                    {c.verified === false && <> · <span className="warn">unverified source</span></>}
-                    <div><span className={c.control.kind === "key" ? "tag bad" : c.control.kind === "fixed" ? "tag ok" : "tag"}>{c.control.kind === "fixed" ? "not upgradeable" : c.control.kind}</span> <span className="muted">{c.control.path.join(" → ")}</span></div>
-                    <div className="muted">{c.why}{c.upgrades === null ? " · upgrade history not readable" : c.control.kind !== "fixed" ? ` · ${c.upgrades.length} upgrade${c.upgrades.length === 1 ? "" : "s"}${last ? `, last ${ago(last.at)}` : ""}` : ""}</div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {(s.hacks.length > 0 || s.llama) && (
-            <p className="small" style={{ marginTop: 10 }}>
-              {s.llama ? <>DefiLlama: <b>{s.llama.name}</b>{s.llama.category ? `, ${s.llama.category}` : ""}{s.llama.audits !== null ? `, ${s.llama.audits} audit${s.llama.audits === 1 ? "" : "s"} listed` : ""}{s.llama.forkedFrom.length ? `, forked from ${s.llama.forkedFrom.join(", ")}` : ""}. </> : null}
-              {s.llama?.auditLinks.map((l, i) => <Fragment key={l}><a href={l} target="_blank" rel="noreferrer">audit {i + 1}</a>{" "}</Fragment>)}
-              {s.hacks.length > 0 && <span className="warn">Past hacks: {s.hacks.map((h) => `${h.name} (${new Date(h.date).getFullYear()}${h.amountUsd ? `, ${usd(h.amountUsd)}` : ""})`).join("; ")}.</span>}
-            </p>
-          )}
-          {sec?.opener && (
-            <>
-              <h3>Message to the {name} team</h3>
-              <div className="draft">{sec.opener}</div>
-              <p style={{ marginTop: 10 }}><button className="btn small" onClick={() => onCopy(sec.opener!)}>{copied ? "Copied" : "Copy message"}</button></p>
-            </>
-          )}
-        </>
-      )}
+        )}
+      </div>
       {sec && !sec.sample && (
-        <form className="row" style={{ alignItems: "flex-end", marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); onCheck(extra); }}>
-          <div style={{ flex: "1 1 150px" }}>
-            <label htmlFor="c-chain">Chain</label>
-            <select id="c-chain" value={extra.chain} onChange={(e) => setExtra({ ...extra, chain: e.target.value })}>{CHAINS.map((c) => <option key={c}>{c}</option>)}</select>
-          </div>
-          <div style={{ flex: "3 1 280px" }}>
-            <label htmlFor="c-addr">Add a contract of this app</label>
-            <input id="c-addr" className="mono" value={extra.address} onChange={(e) => setExtra({ ...extra, address: e.target.value })} placeholder="0x…" pattern="0x[0-9a-fA-F]{40}" required />
-          </div>
-          <button className="btn ghost" disabled={busy}>Add and check</button>
-        </form>
+        <details className="explain" style={{ margin: 0, padding: "12px 20px", borderTop: "1px solid var(--line)", background: "var(--soft)" }}>
+          <summary>Add a contract of this app</summary>
+          <form className="row" style={{ alignItems: "flex-end", marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); onCheck(extra); }}>
+            <div style={{ flex: "1 1 150px" }}>
+              <label htmlFor="c-chain">Chain</label>
+              <select id="c-chain" value={extra.chain} onChange={(e) => setExtra({ ...extra, chain: e.target.value })}>{CHAINS.map((c) => <option key={c}>{c}</option>)}</select>
+            </div>
+            <div style={{ flex: "3 1 280px" }}>
+              <label htmlFor="c-addr">Contract address</label>
+              <input id="c-addr" className="mono" value={extra.address} onChange={(e) => setExtra({ ...extra, address: e.target.value })} placeholder="0x…" pattern="0x[0-9a-fA-F]{40}" required />
+            </div>
+            <button className="btn ghost" disabled={busy}>Add and check</button>
+          </form>
+          <p style={{ marginTop: 8 }}>Contracts come from where watched positions sit (Zerion&apos;s pool address) and the spenders wallets approved through the app. Read from the chain, Blockscout and DefiLlama; no Zerion requests.</p>
+        </details>
       )}
     </section>
   );

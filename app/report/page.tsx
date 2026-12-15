@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Report } from "@/lib/showcase/report";
 import { api } from "../_ui/client";
+import { PageHead } from "../_ui/kit";
 import { ReportView } from "../_ui/report-view";
 import { SampleBanner } from "../_ui/sample-banner";
 
@@ -59,8 +60,7 @@ export default function ReportPage() {
     <>
       <SampleBanner show={!!data?.report.sample} />
       <main>
-        <h1>Contagion report</h1>
-        <p className="lede">A public snapshot of where treasury money sits, which apps many treasuries share, and how those apps are run. Publishing freezes today&apos;s data under a permanent link anyone can open, with a ready-made post to share it. Built from cached data: no Zerion requests.</p>
+        <PageHead eyebrow="Share" title="Contagion report" sub="A public snapshot of where treasury money sits and which apps many treasuries share. Publishing freezes today's data under a permanent link, with a post ready to share." />
         {error && <p className="error" role="alert">{error}</p>}
 
         <div className="panel">
@@ -69,24 +69,24 @@ export default function ReportPage() {
               <label htmlFor="title">Title (optional)</label>
               <input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={data?.report.title ?? "Treasury contagion report"} maxLength={140} />
             </div>
-            <label className="row small" style={{ fontWeight: 400, margin: 0, gap: 6, flex: "1 1 200px" }}>
-              <input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} style={{ width: 18, height: 18 }} /> Name the treasuries
+            <label className="check" style={{ flex: "1 1 180px", height: 36 }}>
+              <input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} /> Name the treasuries
             </label>
             <button className="btn" onClick={publish} disabled={busy || !data}>{busy ? "Publishing…" : "Publish snapshot"}</button>
           </div>
-          <p className="small muted" style={{ marginTop: 8 }}>Treasuries are numbered by default. The wallets are public, but naming who is exposed where in a public report is a choice worth making on purpose. Check Zerion&apos;s developer terms before publishing Zerion data.</p>
+          <p className="small muted" style={{ marginTop: 10, marginBottom: 0 }}>Treasuries are numbered by default. The wallets are public, but naming who is exposed where in a public report is a choice worth making on purpose. Check Zerion&apos;s developer terms before publishing Zerion data.</p>
         </div>
 
         {data && data.published.length > 0 && (
-          <div className="panel">
-            <h2>Published</h2>
-            <ul className="flags">
+          <div className="panel flush">
+            <div className="panel-head"><h2 className="grow">Published <span className="count">{data.published.length}</span></h2></div>
+            <ul className="list">
               {data.published.map((p) => (
-                <li key={p.id}>
+                <li key={p.id} style={{ display: "block" }}>
                   <div className="row">
                     <span className="grow"><Link href={`/r/${p.id}`}><b>{p.title}</b></Link> <span className="small muted">· {new Date(p.createdAt).toLocaleString()}{p.anonymised ? " · numbered" : " · named"}</span></span>
-                    <button className="btn small" onClick={() => copy(p.post, p.id)}>{copied === p.id ? "Copied" : "Copy post"}</button>
-                    <button className="btn small ghost" onClick={() => unpublish(p.id)}>Take down</button>
+                    <button className="btn small ghost" onClick={() => copy(p.post, p.id)}>{copied === p.id ? "Copied" : "Copy post"}</button>
+                    <button className="btn small quiet" onClick={() => unpublish(p.id)}>Take down</button>
                   </div>
                   {!p.url && <p className="small muted" style={{ margin: "4px 0 0" }}>Set PUBLIC_URL to put the full link in the post.</p>}
                 </li>
@@ -97,11 +97,11 @@ export default function ReportPage() {
 
         {data && (
           <>
-            <h2>Preview</h2>
-            <div className="panel"><ReportView r={data.report} /></div>
-            <h3>Post to share it</h3>
-            <div className="draft" style={{ whiteSpace: "pre-wrap" }}>{data.post}</div>
-            <p style={{ marginTop: 8 }}><button className="btn small" onClick={() => copy(data.post, "preview")}>{copied === "preview" ? "Copied" : "Copy post"}</button></p>
+            <div className="section-title"><h2>Preview</h2><span>what readers will see</span></div>
+            <div className="panel" style={{ padding: "40px clamp(16px, 4vw, 48px)" }}><ReportView r={data.report} /></div>
+            <div className="section-title"><h2>Post to share it</h2></div>
+            <div className="draft">{data.post}</div>
+            <p style={{ marginTop: 12 }}><button className="btn small" onClick={() => copy(data.post, "preview")}>{copied === "preview" ? "Copied" : "Copy post"}</button></p>
           </>
         )}
       </main>

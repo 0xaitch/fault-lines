@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { PageHead } from "../_ui/kit";
 
 export default function WalletLookup() {
   const router = useRouter();
@@ -16,9 +17,8 @@ export default function WalletLookup() {
 
   return (
     <main>
-      <h1>Wallet view</h1>
-      <p className="lede">Everything one wallet has inside apps, every approval it has granted (confirmed live or revoked on-chain), and what to fix. Usually you&apos;ll land here from the map or a drill.</p>
-      <form className="panel" onSubmit={go} style={{ maxWidth: 640 }}>
+      <PageHead eyebrow="Data" title="Wallet lookup" sub="Everything one wallet has inside apps, every approval it has granted (checked live on-chain), and what to fix." />
+      <form className="panel" onSubmit={go} style={{ maxWidth: 640, padding: 24 }}>
         <div className="field">
           <label htmlFor="addr">Wallet address</label>
           <input id="addr" value={value} onChange={(e) => { setValue(e.target.value); setError(""); }} placeholder="0x…" autoComplete="off" spellCheck={false} />
