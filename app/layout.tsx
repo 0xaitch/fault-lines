@@ -21,6 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME }} />
       </head>
       <body>
+        <div className="aurora" aria-hidden><i /><i /><i /></div>
         <div className="shell">
           <Nav />
           <div>{children}</div>

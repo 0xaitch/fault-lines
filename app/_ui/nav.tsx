@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Icon, LogoMark } from "./kit";
+import { Icon, LogoMark, PoweredBy } from "./kit";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
 const GROUPS: { label: string; links: { href: string; label: string; icon: IconName }[] }[] = [
@@ -40,13 +40,13 @@ export function Nav() {
     return (
       <header className="pubbar">
         <span className="logo"><LogoMark /> <span>Fault <em>Lines</em></span></span>
-        <span className="small muted">Built on the Zerion API</span>
+        <PoweredBy />
       </header>
     );
   }
   return (
     <aside className="side">
-      <Link href="/" className="logo"><LogoMark /><span>Fault <em>Lines</em><small>DeFi exposure radar</small></span></Link>
+      <Link href="/" className="logo"><LogoMark /><span>Fault <em>Lines</em><small><PoweredBy /></small></span></Link>
       <nav aria-label="Main" style={{ display: "contents" }}>
         {GROUPS.map((g) => (
           <div key={g.label} className="nav-group" role="group" aria-label={g.label}>
@@ -62,7 +62,7 @@ export function Nav() {
           </div>
         ))}
       </nav>
-      <div className="side-foot"><span>Data: Zerion API</span><ThemeToggle /></div>
+      <div className="side-foot"><span>DeFi exposure radar</span><ThemeToggle /></div>
     </aside>
   );
 }

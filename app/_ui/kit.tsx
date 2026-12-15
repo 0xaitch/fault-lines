@@ -93,6 +93,25 @@ const PATHS = {
   external: <><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>,
 };
 
+/**
+ * Zerion's simplified square icon (their recommended form at small sizes): the official symbol,
+ * unaltered, in white on Zerion Digital blue. Path from design.zerion.io/logo.
+ */
+export function ZerionIcon() {
+  return (
+    <span className="zerion-icon" aria-hidden>
+      <svg width="11" height="11" viewBox="80 80 240 240">
+        <path fill="#fff" d="M142.394 207.452C148.888 198.497 162.104 196.491 171.583 201.55C209.501 221.762 262.64 252.502 300.398 275.744C312.087 282.945 307.416 300.217 293.79 300.217C249.424 300.217 149.89 300.239 106.436 300.239C95.5442 300.239 89.9617 288.937 94.5874 281.053C110.219 254.415 127.788 227.527 142.394 207.452ZM291.214 99.7607C301.126 99.761 307.757 110.812 302.79 119.175C290.849 139.797 273.418 165.979 258.857 186.738C251.041 197.881 238.303 199.795 228.778 194.668C189.562 173.476 141.846 145.995 105.934 123.596C95.3385 115.962 100.716 99.761 113.522 99.7607H291.214Z" />
+      </svg>
+    </span>
+  );
+}
+
+/** "Powered by [Zerion] Zerion API" */
+export function PoweredBy() {
+  return <span className="powered">Powered by <ZerionIcon /><b>Zerion API</b></span>;
+}
+
 /** The mark: a fault line breaking a flat surface. */
 export function LogoMark() {
   return (

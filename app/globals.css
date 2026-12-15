@@ -2,23 +2,25 @@
    Neutral surfaces, one accent, and reserved status tones (critical / warning / ok) that only ever mean state. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f6f6fa, #090912);
-  --side: light-dark(#efeff6, #0c0c17);
-  --panel: light-dark(#ffffff, #10101c);
-  --soft: light-dark(#f1f1f7, #161626);
-  --hover: light-dark(#f4f4fa, #151524);
-  --line: light-dark(#e3e3ee, #222236);
-  --line-strong: light-dark(#cfcfe0, #303049);
-  --ink: light-dark(#14141f, #ececf4);
-  --mute: light-dark(#62627a, #9696ad);
-  --faint: light-dark(#9a9ab0, #62627a);
-  --accent: light-dark(#5b45e0, #9d8cff);
-  --accent-ink: light-dark(#ffffff, #120c33);
-  --glow: light-dark(rgb(91 69 224 / .10), rgb(120 92 255 / .22));
+  --bg: light-dark(#f5f7fc, #070b18);
+  --side: light-dark(#eef2fa, #0a0f1f);
+  --panel: light-dark(#ffffff, #11192c);
+  --soft: light-dark(#eff3fa, #16203a);
+  --hover: light-dark(#f1f5fc, #141d33);
+  --line: light-dark(#e1e7f2, #1f2a44);
+  --line-strong: light-dark(#cbd5e6, #2c3a5c);
+  --ink: light-dark(#0e1428, #e9eefb);
+  --mute: light-dark(#5b6580, #93a0bd);
+  --faint: light-dark(#96a0b8, #5f6b88);
+  --accent: light-dark(#2461ed, #5b8dff);  /* Zerion Digital blue; lifted for contrast on dark */
+  --zblue: #56acff;  /* Zerion Blue */
+  --znavy: #06003c;  /* Zerion Navy */
+  --accent-ink: light-dark(#ffffff, #06003c);
+  --glow: light-dark(rgb(36 97 237 / .10), rgb(36 97 237 / .28));
   --crit: light-dark(#c4202f, #ff7a85);
   --warn: light-dark(#a04d00, #f2b45a);
   --ok: light-dark(#15784c, #5fd6a0);
-  --info: light-dark(#2563c9, #6fa8ff);
+  --info: light-dark(#6a3fd6, #a98bff);  /* violet: kept apart from the blue accent */
   --shadow: 0 1px 2px light-dark(rgb(20 20 40 / .06), rgb(0 0 0 / .5));
   --r: 14px;
   /* compatibility with older inline styles */
@@ -54,7 +56,7 @@ p { margin: 0 0 10px; max-width: 72ch; }
 }
 .logo { display: flex; align-items: center; gap: 10px; padding: 4px 8px; color: var(--ink); text-decoration: none; font-weight: 650; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
 .logo em { font-style: normal; color: var(--accent); }
-.logo-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), color-mix(in oklab, var(--accent) 55%, var(--info))); color: #fff; display: grid; place-items: center; flex: none; box-shadow: 0 0 18px var(--glow); }
+.logo-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), color-mix(in oklab, var(--accent) 55%, var(--zblue))); color: #fff; display: grid; place-items: center; flex: none; box-shadow: 0 0 18px var(--glow); }
 .logo small { display: block; font-size: 11px; font-weight: 500; color: var(--mute); letter-spacing: 0; text-transform: none; }
 .nav-group { display: flex; flex-direction: column; gap: 1px; }
 .nav-label { font-size: 11px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .07em; padding: 0 10px 6px; }
@@ -216,7 +218,7 @@ a.name:hover { text-decoration: underline; }
 .meter { display: block; height: 4px; border-radius: 2px; background: var(--soft); margin-top: 7px; overflow: hidden; width: 100%; min-width: 64px; }
 .meter i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
 .progress { height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; margin: 10px 0; box-shadow: inset 0 0 0 1px var(--line); }
-.progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), color-mix(in oklab, var(--accent) 50%, var(--info))); transition: width .3s; }
+.progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), color-mix(in oklab, var(--accent) 50%, var(--zblue))); transition: width .3s; }
 
 /* message drafts */
 .draft { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; font-size: 14px; line-height: 1.6; max-width: 76ch; white-space: pre-wrap; }
@@ -411,11 +413,11 @@ details.fold > div { padding: 0 20px 18px; }
 
 /* ---------- glass + dashboard ---------- */
 :root {
-  --glass: light-dark(rgb(255 255 255 / .58), rgb(22 20 40 / .48));
-  --glass-strong: light-dark(rgb(255 255 255 / .78), rgb(26 24 46 / .66));
+  --glass: light-dark(rgb(255 255 255 / .58), rgb(17 25 44 / .5));
+  --glass-strong: light-dark(rgb(255 255 255 / .78), rgb(21 31 56 / .68));
   --glass-line: light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .08));
   --glass-edge: light-dark(rgb(30 20 90 / .08), rgb(255 255 255 / .06));
-  --glass-shadow: 0 1px 0 var(--glass-line) inset, 0 0 0 1px var(--glass-edge), 0 18px 40px -18px light-dark(rgb(40 30 120 / .22), rgb(0 0 0 / .7));
+  --glass-shadow: 0 1px 0 var(--glass-line) inset, 0 0 0 1px var(--glass-edge), 0 18px 40px -18px light-dark(rgb(20 50 140 / .2), rgb(0 0 0 / .7));
 }
 .glass {
   position: relative; border-radius: 18px; padding: 18px 20px;
@@ -429,8 +431,8 @@ details.fold > div { padding: 0 20px 18px; }
 .aurora { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .aurora i { position: absolute; border-radius: 50%; filter: blur(90px); animation: drift 26s ease-in-out infinite alternate; }
 .aurora i:nth-child(1) { width: 560px; height: 560px; top: -180px; right: -80px; background: color-mix(in oklab, var(--accent) 38%, transparent); }
-.aurora i:nth-child(2) { width: 460px; height: 460px; top: 34%; left: 12%; background: color-mix(in oklab, var(--info) 26%, transparent); animation-duration: 32s; animation-direction: alternate-reverse; }
-.aurora i:nth-child(3) { width: 420px; height: 420px; bottom: -160px; right: 18%; background: color-mix(in oklab, color-mix(in oklab, var(--accent) 60%, #ff5fa2) 26%, transparent); animation-duration: 38s; }
+.aurora i:nth-child(2) { width: 460px; height: 460px; top: 34%; left: 12%; background: color-mix(in oklab, var(--zblue) 22%, transparent); animation-duration: 32s; animation-direction: alternate-reverse; }
+.aurora i:nth-child(3) { width: 420px; height: 420px; bottom: -160px; right: 18%; background: color-mix(in oklab, #3232dc 30%, transparent); animation-duration: 38s; }
 @keyframes drift { to { transform: translate3d(-60px, 50px, 0) scale(1.12); } }
 
 .dash-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-bottom: 22px; }
@@ -465,7 +467,7 @@ details.fold > div { padding: 0 20px 18px; }
 .kpi { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; }
 .kpi b { font-family: var(--font-mono), ui-monospace, monospace; font-size: 28px; font-weight: 450; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .kpi-meter { display: block; height: 5px; border-radius: 3px; background: color-mix(in oklab, var(--ink) 8%, transparent); overflow: hidden; margin-top: auto; }
-.kpi-meter i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, color-mix(in oklab, var(--accent) 60%, var(--info)), var(--accent)); box-shadow: 0 0 10px var(--glow); }
+.kpi-meter i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, color-mix(in oklab, var(--accent) 60%, var(--zblue)), var(--accent)); box-shadow: 0 0 10px var(--glow); }
 
 .rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px; }
 .ring-cell { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
@@ -499,7 +501,7 @@ details.fold > div { padding: 0 20px 18px; }
 .hbars .hb-val, .hbars .hb-share { font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
 .hbars .hb-share { color: var(--mute); min-width: 3.5ch; text-align: right; }
 .hb-track { grid-column: 1 / -1; display: block; height: 6px; border-radius: 3px; background: color-mix(in oklab, var(--ink) 7%, transparent); overflow: hidden; }
-.hb-track i { display: block; height: 100%; min-width: 4px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in oklab, var(--accent) 55%, var(--info)), var(--accent)); animation: hb-grow .9s cubic-bezier(.2, .7, .2, 1) both; transform-origin: left; }
+.hb-track i { display: block; height: 100%; min-width: 4px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in oklab, var(--accent) 55%, var(--zblue)), var(--accent)); animation: hb-grow .9s cubic-bezier(.2, .7, .2, 1) both; transform-origin: left; }
 @keyframes hb-grow { from { transform: scaleX(0); } }
 .hbars.compact { gap: 10px; }
 .score-chip { font-family: var(--font-mono), ui-monospace, monospace; font-size: 11.5px; min-width: 34px; text-align: center; padding: 1px 6px; border-radius: 6px; color: var(--mute); box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -532,3 +534,23 @@ details.fold > div { padding: 0 20px 18px; }
 @media (prefers-reduced-motion: reduce) {
   .aurora i, .gauge-arc, .hb-track i, .ring circle + circle, .skel { animation: none; }
 }
+
+/* ---------- glass everywhere: panels, tiles and folds sit on frosted glass over the aurora ---------- */
+.panel, .stats > div, details.fold, .callout, .board .card, .draft {
+  border-color: transparent;
+  background: linear-gradient(160deg, var(--glass-strong), var(--glass) 60%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: var(--glass-shadow);
+}
+.panel, .stats > div, details.fold { border-radius: 18px; }
+.callout.crit { background: color-mix(in oklab, var(--crit) 10%, var(--glass)); box-shadow: var(--glass-shadow), inset 0 0 0 1px color-mix(in oklab, var(--crit) 40%, transparent); }
+.callout.ok { background: color-mix(in oklab, var(--ok) 9%, var(--glass)); box-shadow: var(--glass-shadow), inset 0 0 0 1px color-mix(in oklab, var(--ok) 32%, transparent); }
+th, .panel-foot { background: color-mix(in oklab, var(--soft) 45%, transparent); }
+.board .col { background: color-mix(in oklab, var(--soft) 40%, transparent); border-color: var(--glass-edge); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+tr.click:hover td, .list > li:hover { background-color: color-mix(in oklab, var(--hover) 60%, transparent); }
+.nav-link[aria-current] { background: var(--glass-strong); box-shadow: var(--glass-shadow); }
+
+/* powered by Zerion, under the wordmark */
+.powered { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 10px; font-weight: 500; letter-spacing: .02em; text-transform: none; color: var(--mute); }
+.powered b { font-weight: 650; color: var(--ink); }
+.zerion-icon { width: 13px; height: 13px; border-radius: 28%; background: #2461ed; display: inline-grid; place-items: center; flex: none; }

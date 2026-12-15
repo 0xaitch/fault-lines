@@ -35,7 +35,6 @@ export default function DashboardPage() {
 
   return (
     <main className="dash">
-      <div className="aurora" aria-hidden><i /><i /><i /></div>
       <SampleBanner show={!!d?.sample} />
       <PageHead eyebrow="Monitor" title="Dashboard" sub="Risk, coverage and where the watched money sits, at a glance. Built from cached data, so opening it costs no Zerion requests." />
       {error && <p className="callout crit">{error}</p>}
