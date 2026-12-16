@@ -1,24 +1,26 @@
 /**
- * Storage for the watchlist and cached scans. Supabase when SUPABASE_URL and
- * SUPABASE_SERVICE_ROLE_KEY are set (tables in supabase/migrations/0001_fault_lines.sql), otherwise JSON
- * files in .data/ (local development only: Vercel's disk doesn't persist).
+ * Storage for the watchlist, cached scans and small documents. Postgres (Neon) when DATABASE_URL is
+ * set (tables in db/schema.sql), otherwise JSON files in .data/ (local development only: Vercel's disk
+ * doesn't persist).
  */
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { WatchEntry, WatchKind } from "@/lib/radar/types";
 
-let db: SupabaseClient | null | undefined;
-function supabase(): SupabaseClient | null {
+let db: NeonQueryFunction<false, false> | null | undefined;
+function pg(): NeonQueryFunction<false, false> | null {
   if (db !== undefined) return db;
-  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  db = url && key ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+  const url = process.env.DATABASE_URL;
+  db = url ? neon(url) : null;
   return db;
 }
 
-export const storageKind = () => (supabase() ? "supabase" : "local files");
+export const storageKind = () => (pg() ? "postgres" : "local files");
+
+const iso = (v: unknown) => new Date(v as string).toISOString();
+const json = (v: unknown) => JSON.stringify(v ?? null);
 
 /* ---------------- local files ---------------- */
 
@@ -43,14 +45,17 @@ function writeJson(file: string, data: unknown): Promise<void> {
 /* ---------------- watchlist ---------------- */
 
 interface Row { id: string; org: string; address: string; kind: WatchKind; source: string; created_at: string }
-const fromRow = (r: Row): WatchEntry => ({ id: r.id, org: r.org, address: r.address, kind: r.kind, source: r.source, createdAt: r.created_at });
+const fromRow = (r: Row): WatchEntry => ({ id: r.id, org: r.org, address: r.address, kind: r.kind, source: r.source, createdAt: iso(r.created_at) });
 
 export async function listWatch(): Promise<WatchEntry[]> {
-  const s = supabase();
-  if (s) {
-    const { data, error } = await s.from("fault_lines_watchlist").select("*").order("org").limit(5000);
-    if (error) throw new Error(`watchlist read failed: ${error.message}`);
-    return (data as Row[]).map(fromRow);
+  const sql = pg();
+  if (sql) {
+    try {
+      const rows = await sql`select id, org, address, kind, source, created_at from fault_lines_watchlist order by org limit 5000`;
+      return (rows as Row[]).map(fromRow);
+    } catch (err) {
+      throw new Error(`watchlist read failed: ${(err as Error).message}`);
+    }
   }
   return readJson<WatchEntry[]>("watchlist.json", []);
 }
@@ -61,10 +66,15 @@ export async function addWatch(entries: Omit<WatchEntry, "id" | "createdAt">[]):
   const fresh = entries.filter((e, i, all) => !existing.has(e.address) && all.findIndex((x) => x.address === e.address) === i);
   if (!fresh.length) return 0;
   const now = new Date().toISOString();
-  const s = supabase();
-  if (s) {
-    const { error } = await s.from("fault_lines_watchlist").insert(fresh.map((e) => ({ org: e.org, address: e.address, kind: e.kind, source: e.source })));
-    if (error) throw new Error(`watchlist write failed: ${error.message}`);
+  const sql = pg();
+  if (sql) {
+    try {
+      await sql`insert into fault_lines_watchlist (org, address, kind, source)
+        select * from unnest(${fresh.map((e) => e.org)}::text[], ${fresh.map((e) => e.address)}::text[], ${fresh.map((e) => e.kind)}::text[], ${fresh.map((e) => e.source)}::text[])
+        on conflict (address) do nothing`;
+    } catch (err) {
+      throw new Error(`watchlist write failed: ${(err as Error).message}`);
+    }
   } else {
     const all = await readJson<WatchEntry[]>("watchlist.json", []);
     await writeJson("watchlist.json", [...all, ...fresh.map((e) => ({ ...e, id: randomUUID(), createdAt: now }))]);
@@ -73,10 +83,13 @@ export async function addWatch(entries: Omit<WatchEntry, "id" | "createdAt">[]):
 }
 
 export async function removeWatch(id: string): Promise<void> {
-  const s = supabase();
-  if (s) {
-    const { error } = await s.from("fault_lines_watchlist").delete().eq("id", id);
-    if (error) throw new Error(`watchlist delete failed: ${error.message}`);
+  const sql = pg();
+  if (sql) {
+    try {
+      await sql`delete from fault_lines_watchlist where id = ${id}::uuid`;
+    } catch (err) {
+      throw new Error(`watchlist delete failed: ${(err as Error).message}`);
+    }
     return;
   }
   const all = await readJson<WatchEntry[]>("watchlist.json", []);
@@ -101,11 +114,12 @@ async function localCache(): Promise<Cache> {
 }
 
 export async function cacheGet<T>(key: string, maxAgeMs: number): Promise<T | null> {
-  const s = supabase();
-  if (s) {
-    const { data } = await s.from("fault_lines_cache").select("data, fetched_at").eq("key", key).maybeSingle();
-    if (!data || Date.now() - Date.parse(data.fetched_at) > maxAgeMs) return null;
-    return data.data as T;
+  const sql = pg();
+  if (sql) {
+    const rows = await sql`select data, fetched_at from fault_lines_cache where key = ${key}`;
+    const r = rows[0];
+    if (!r || Date.now() - Date.parse(iso(r.fetched_at)) > maxAgeMs) return null;
+    return r.data as T;
   }
   const hit = (await localCache())[key];
   return hit && Date.now() - hit.at <= maxAgeMs ? (hit.data as T) : null;
@@ -114,12 +128,12 @@ export async function cacheGet<T>(key: string, maxAgeMs: number): Promise<T | nu
 /** Many keys at once (the map reads every wallet's snapshot). */
 export async function cacheGetMany<T>(keys: string[], maxAgeMs: number): Promise<Map<string, T>> {
   const out = new Map<string, T>();
-  const s = supabase();
-  if (s) {
-    for (let i = 0; i < keys.length; i += 200) {
-      const { data } = await s.from("fault_lines_cache").select("key, data, fetched_at").in("key", keys.slice(i, i + 200));
-      for (const r of data ?? []) if (Date.now() - Date.parse(r.fetched_at) <= maxAgeMs) out.set(r.key, r.data as T);
-    }
+  const sql = pg();
+  if (sql) {
+    if (!keys.length) return out;
+    const since = new Date(Date.now() - maxAgeMs).toISOString();
+    const rows = await sql`select key, data from fault_lines_cache where key = any(${keys}::text[]) and fetched_at >= ${since}::timestamptz`;
+    for (const r of rows) out.set(r.key as string, r.data as T);
     return out;
   }
   const all = await localCache();
@@ -131,9 +145,10 @@ export async function cacheGetMany<T>(keys: string[], maxAgeMs: number): Promise
 }
 
 export async function cacheSet(key: string, data: unknown): Promise<void> {
-  const s = supabase();
-  if (s) {
-    await s.from("fault_lines_cache").upsert({ key, data, fetched_at: new Date().toISOString() });
+  const sql = pg();
+  if (sql) {
+    await sql`insert into fault_lines_cache (key, data, fetched_at) values (${key}, ${json(data)}::jsonb, now())
+      on conflict (key) do update set data = excluded.data, fetched_at = excluded.fetched_at`;
     return;
   }
   const all = await localCache();
@@ -148,30 +163,37 @@ type Docs = Record<string, unknown>;
 const docKey = (kind: string, id: string) => `${kind}:${id}`;
 
 export async function docList<T>(kind: string): Promise<T[]> {
-  const s = supabase();
-  if (s) {
-    const { data, error } = await s.from("fault_lines_docs").select("data").eq("kind", kind).order("updated_at", { ascending: false }).limit(2000);
-    if (error) throw new Error(`${kind} read failed: ${error.message}`);
-    return (data ?? []).map((r) => r.data as T);
+  const sql = pg();
+  if (sql) {
+    try {
+      const rows = await sql`select data from fault_lines_docs where kind = ${kind} order by updated_at desc limit 2000`;
+      return rows.map((r) => r.data as T);
+    } catch (err) {
+      throw new Error(`${kind} read failed: ${(err as Error).message}`);
+    }
   }
   const all = await readJson<Docs>("docs.json", {});
   return Object.entries(all).filter(([k]) => k.startsWith(`${kind}:`)).map(([, v]) => v as T);
 }
 
 export async function docGet<T>(kind: string, id: string): Promise<T | null> {
-  const s = supabase();
-  if (s) {
-    const { data } = await s.from("fault_lines_docs").select("data").eq("kind", kind).eq("id", id).maybeSingle();
-    return (data?.data as T) ?? null;
+  const sql = pg();
+  if (sql) {
+    const rows = await sql`select data from fault_lines_docs where kind = ${kind} and id = ${id}`;
+    return (rows[0]?.data as T) ?? null;
   }
   return ((await readJson<Docs>("docs.json", {}))[docKey(kind, id)] as T) ?? null;
 }
 
 export async function docPut(kind: string, id: string, data: unknown): Promise<void> {
-  const s = supabase();
-  if (s) {
-    const { error } = await s.from("fault_lines_docs").upsert({ kind, id, data, updated_at: new Date().toISOString() });
-    if (error) throw new Error(`${kind} write failed: ${error.message}`);
+  const sql = pg();
+  if (sql) {
+    try {
+      await sql`insert into fault_lines_docs (kind, id, data, updated_at) values (${kind}, ${id}, ${json(data)}::jsonb, now())
+        on conflict (kind, id) do update set data = excluded.data, updated_at = excluded.updated_at`;
+    } catch (err) {
+      throw new Error(`${kind} write failed: ${(err as Error).message}`);
+    }
     return;
   }
   // read-modify-write inside the write queue, so concurrent puts don't drop each other
@@ -185,9 +207,9 @@ export async function docPut(kind: string, id: string, data: unknown): Promise<v
 }
 
 export async function docDelete(kind: string, id: string): Promise<void> {
-  const s = supabase();
-  if (s) {
-    await s.from("fault_lines_docs").delete().eq("kind", kind).eq("id", id);
+  const sql = pg();
+  if (sql) {
+    await sql`delete from fault_lines_docs where kind = ${kind} and id = ${id}`;
     return;
   }
   writing = writing.then(async () => {

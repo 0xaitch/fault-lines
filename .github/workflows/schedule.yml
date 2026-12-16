@@ -1,0 +1,36 @@
+# Keeps the live app's data fresh without any computer on: every 15 minutes, scan the next wallets
+# whose scan is missing or over a day old, then run an exploit check. Vercel's free plan only runs
+# scheduled jobs once a day, so GitHub Actions calls the app instead (free for public repos).
+# Needs the repository secret FAULT_LINES_TOKEN (the same value as on Vercel).
+# GitHub pauses schedules after 60 days without commits; re-enable from the Actions tab.
+name: Scan and check
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: schedule
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APP: https://fault-lines-radar.vercel.app
+      TOKEN: ${{ secrets.FAULT_LINES_TOKEN }}
+    steps:
+      # A quota error (Zerion's daily allowance used up) is printed, not failed, so it doesn't send an
+      # email every 15 minutes until the allowance resets.
+      - name: Scan wallets that are due
+        run: |
+          curl -sS -m 90 -X POST "$APP/api/scan" -H "content-type: application/json" \
+            -H "x-fault-lines-token: $TOKEN" -d '{"stale": true, "size": 5}'
+          echo
+      - name: Exploit check
+        run: |
+          curl -sS -m 90 -X POST "$APP/api/detect" -H "content-type: application/json" \
+            -H "x-fault-lines-token: $TOKEN" -d '{}'
+          echo

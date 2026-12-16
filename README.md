@@ -136,15 +136,15 @@ With a key:
 
 ### Storage
 
-With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the watchlist and cached scans live in Supabase. Run [`supabase/migrations/0001_fault_lines.sql`](supabase/migrations/0001_fault_lines.sql) and [`0002_detection.sql`](supabase/migrations/0002_detection.sql) once in the SQL editor. Without them, they're kept in `.data/` on disk, which works locally but not on Vercel. To move a local `.data/` into Supabase, run `node scripts/upload-local-data.mjs` with the two Supabase variables set (safe to re-run).
+With `DATABASE_URL` set (a Postgres connection string, such as Neon's free plan through Vercel's Storage tab), the watchlist, cached scans and documents live in Postgres. `node scripts/db-setup.mjs` creates the tables in [`db/schema.sql`](db/schema.sql); add `--upload` to copy a local `.data/` into the database (safe to re-run). Without `DATABASE_URL`, they're kept in `.data/` on disk, which works locally but not on Vercel.
 
 ### Deploying
 
-Set `ZERION_API_KEY`, the two Supabase variables and `FAULT_LINES_TOKEN` in the host's environment settings. In production, scanning, importing and changing the watchlist require `FAULT_LINES_TOKEN` (entered once on the Watchlist page and kept in that browser). The wallet view and approval checks are open but rate limited per IP. Detection runs and token changes also need the token.
+Set `ZERION_API_KEY`, `DATABASE_URL` and `FAULT_LINES_TOKEN` in the host's environment settings. In production, scanning, importing and changing the watchlist require `FAULT_LINES_TOKEN` (entered once on the Watchlist page and kept in that browser). The wallet view and approval checks are open but rate limited per IP. Detection runs and token changes also need the token.
 
 **Webhooks.** Set `PUBLIC_URL` to the deployed address (for example `https://fault-lines-radar.vercel.app`); the callback is `PUBLIC_URL/api/webhooks/zerion`. Zerion must approve that host for production keys (request it in the Zerion dashboard); test hosts such as webhook.site work without. Then use **Sync watched wallets** on the Pipeline page.
 
-**Scheduling scans and detection.** Vercel's free plan runs scheduled jobs only once a day, so both are scheduled from Supabase instead: [`0003_schedule.sql`](supabase/migrations/0003_schedule.sql) uses `pg_cron` and `pg_net` to POST, every 15 minutes with the token, to `/api/scan` with `{"stale": true}` (scans the next 5 wallets whose scan is missing or over a day old) and to `/api/detect`. Locally, use **Check now** or tick **Keep checking** on the Alerts page.
+**Scheduling scans and detection.** Vercel's free plan runs scheduled jobs only once a day, so GitHub Actions does it: [`.github/workflows/schedule.yml`](.github/workflows/schedule.yml) POSTs every 15 minutes to `/api/scan` with `{"stale": true}` (scans the next 5 wallets whose scan is missing or over a day old) and to `/api/detect`. It needs the repository secret `FAULT_LINES_TOKEN`. GitHub pauses schedules after 60 days without commits; re-enable them from the Actions tab.
 
 ---
 
@@ -170,7 +170,7 @@ Set `ZERION_API_KEY`, the two Supabase variables and `FAULT_LINES_TOKEN` in the 
 ## Roadmap
 
 - [x] **Phase 1, Zerion core:** watchlist, scan, exposure map, what-if drill, live approval checks, wallet view, scoring, first messages
-- [x] **Phase 2, detection:** price and peg checks (Zerion price charts against ETH), suspected alerts, confirmation from DefiLlama's hack list, alerts page, map health column, incident drills, a Supabase scheduler (SlowMist as a second confirmation source is still to do)
+- [x] **Phase 2, detection:** price and peg checks (Zerion price charts against ETH), suspected alerts, confirmation from DefiLlama's hack list, alerts page, map health column, incident drills, a GitHub Actions scheduler (SlowMist as a second confirmation source is still to do)
 - [x] **Phase 3, security layer:** who can upgrade each protocol (key, multisig, timelock, governance), recent upgrades, audits and track record; a risk column on the map, a security panel in the drill, and protocol leads
 - [x] **Phase 4, BD layer:** pipeline board, reply tracking per incident, follow-up nudges from Zerion webhooks and on-demand activity checks
 - [x] **Phase 5, showcase:** public contagion report, guided demo, and a pitch deck for Zerion (kept outside the repo)
@@ -180,6 +180,6 @@ Set `ZERION_API_KEY`, the two Supabase variables and `FAULT_LINES_TOKEN` in the 
 ## Security
 
 - Read-only: no transactions are ever sent; on-chain checks are `eth_call` reads.
-- The Zerion key and Supabase service key stay on the server. Only `api.zerion.io` URLs are ever followed from Zerion's responses.
+- The Zerion key and database URL stay on the server. Only `api.zerion.io` URLs are ever followed from Zerion's responses.
 - Input is validated (addresses, app ids) before any call. Errors returned to the browser are generic; details go to the server log.
-- Supabase tables have row-level security on with no policies, so only the server's service key can read them.
+- The database is reached only by the server, through `DATABASE_URL`; nothing in the browser can query it.

@@ -13,7 +13,7 @@ const Body = z.object({ force: z.boolean().default(false) });
 
 /**
  * Runs one detection pass. Called by the Alerts page ("Check now", or every few minutes while it's
- * open) and, once deployed, by a scheduler (see supabase/migrations/0002_detection.sql).
+ * open) and, once deployed, by a scheduler (see .github/workflows/schedule.yml).
  * Without force, a run within DETECT_INTERVAL_MINUTES of the last one is skipped.
  */
 export async function POST(req: Request) {
