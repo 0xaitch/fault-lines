@@ -63,12 +63,12 @@ export default function WalletPage() {
               <div className="panel-head"><h2 className="grow">Inside apps <span className="count">{v.apps.length}</span></h2></div>
               {v.apps.length === 0 ? <p className="muted" style={{ padding: 20, margin: 0 }}>{v.notice ? "Not available until the daily allowance resets." : "No positions inside apps."}</p> : (
                 <div className="scroll"><table className="stack">
-                  <thead><tr><th>App</th><th className="n">Value</th><th>Of this wallet</th><th>Chains</th><th /></tr></thead>
+                  <thead><tr><th>App</th><th className="n">Value</th><th>Of its holdings</th><th>Chains</th><th /></tr></thead>
                   <tbody>{v.apps.map((a) => (
                     <tr key={a.dappId}>
                       <td><Link className="name" href={`/drill/${encodeURIComponent(a.dappId)}`}>{a.dappName}</Link></td>
                       <td className="n" data-l="Value">{usd(a.valueUsd)}</td>
-                      <td className="n" data-l="Of this wallet">{pct(a.share)}</td>
+                      <td className="n" data-l="Of its holdings">{pct(a.share)}</td>
                       <td className="small muted" data-l="Chains">{a.chains.join(", ")}</td>
                       <td className="go"><Link className="btn small quiet" href={`/drill/${encodeURIComponent(a.dappId)}`} aria-label={`Open ${a.dappName}`}>›</Link></td>
                     </tr>

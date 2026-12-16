@@ -79,8 +79,8 @@ export interface Exposure {
   kind: WatchKind;
   wallets: string[];            // exposed wallets of this org
   exposedUsd: number;
-  orgTotalUsd: number;
-  share: number;                // exposedUsd / orgTotalUsd, 0..1
+  orgTotalUsd: number;          // what the org's wallets hold before debts (net total + borrowed)
+  share: number;                // exposedUsd / orgTotalUsd (holdings before debts), 0..1
   types: PositionType[];
   positions: Holding[];
 }

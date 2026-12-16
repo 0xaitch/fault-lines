@@ -156,7 +156,7 @@ function Guide() {
             <tbody>
               <tr><td>Open approvals</td><td className="n">25</td><td>Approvals given through the app that are still live on-chain, and how much they could pull today</td></tr>
               <tr><td>Protocol security</td><td className="n">25</td><td>The app&apos;s protocol risk (below)</td></tr>
-              <tr><td>Share of their money</td><td className="n">20</td><td>How much of the organisation&apos;s own watched money sits in the app</td></tr>
+              <tr><td>Share of their money</td><td className="n">20</td><td>How much of what the organisation&apos;s watched wallets hold sits in the app (counted before debts, so borrowing can&apos;t push it past 100%)</td></tr>
               <tr><td>Dollar size</td><td className="n">15</td><td>The exposure in dollars</td></tr>
               <tr><td>Fit with your firm</td><td className="n">10</td><td>Neutral until a firm profile is connected</td></tr>
               <tr><td>How it&apos;s exposed</td><td className="n">5</td><td>Locked inside the app versus merely holding its token</td></tr>

@@ -7,6 +7,12 @@ import type { Exposure, Holding, MapRow, PositionType, WalletSnapshot, WatchEntr
 /** Debt is money owed, not money at risk: loans don't count toward exposure. */
 const counts = (h: Holding) => h.dappId !== null && h.type !== "loan" && h.valueUsd > 0;
 
+/**
+ * What a wallet holds before its debts: its net total plus what it has borrowed. Shares are measured
+ * against this, so a wallet that borrows against its deposits can't show apps adding up past 100%.
+ */
+export const grossUsd = (s: WalletSnapshot) => s.totalUsd + s.holdings.filter((h) => h.type === "loan").reduce((n, h) => n + Math.abs(h.valueUsd), 0);
+
 interface OrgTotals { kind: WatchEntry["kind"]; total: number; wallets: string[] }
 
 function orgTotals(watch: WatchEntry[], snaps: Map<string, WalletSnapshot>): Map<string, OrgTotals> {
@@ -14,7 +20,7 @@ function orgTotals(watch: WatchEntry[], snaps: Map<string, WalletSnapshot>): Map
   for (const w of watch) {
     const s = snaps.get(w.address);
     const o = out.get(w.org) ?? { kind: w.kind, total: 0, wallets: [] };
-    o.total += s?.totalUsd ?? 0;
+    o.total += s ? grossUsd(s) : 0;
     o.wallets.push(w.address);
     out.set(w.org, o);
   }

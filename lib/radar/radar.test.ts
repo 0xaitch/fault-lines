@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMap, exposuresFor } from "./exposure";
+import { buildMap, exposuresFor, grossUsd } from "./exposure";
 import { opener } from "./opener";
 import { scoreExposure } from "./score";
 import { latestPerSpender, walletFlags } from "./service";
@@ -35,11 +35,25 @@ describe("exposure map", () => {
   });
 });
 
+describe("borrowing", () => {
+  it("measures shares against holdings before debts, so they can't add past 100%", () => {
+    // net 147K, but 255K deposited across two apps against 108K borrowed
+    const lev = snap("0xl1", 147_000, [h("a", 155_000), h("b", 100_000), h("a", 60_000, "loan"), h("b", 48_000, "loan")]);
+    expect(grossUsd(lev)).toBe(255_000);
+    const one = new Map([["0xl1", lev]]);
+    const shares = ["a", "b"].map((id) => exposuresFor(id, [w("Lev", "0xl1")], one)[0].share);
+    expect(shares[0] + shares[1]).toBeCloseTo(1);
+    expect(shares[0]).toBeCloseTo(155 / 255);
+  });
+});
+
 describe("drill", () => {
   it("groups exposed wallets by org and ranks by share of their money", () => {
     const ex = exposuresFor("lend", watch, snaps);
     expect(ex.map((e) => e.org)).toEqual(["Beta", "Alpha DAO"]);
-    expect(ex[1]).toMatchObject({ exposedUsd: 400_000, orgTotalUsd: 2_000_000, share: 0.2, wallets: ["0xa1", "0xa2"] });
+    // Alpha holds 2M net plus 50K borrowed: shares are measured against the 2.05M it holds before debts
+    expect(ex[1]).toMatchObject({ exposedUsd: 400_000, orgTotalUsd: 2_050_000, wallets: ["0xa1", "0xa2"] });
+    expect(ex[1].share).toBeCloseTo(400_000 / 2_050_000);
   });
   it("returns nobody for an app no one holds", () => {
     expect(exposuresFor("bridge", watch, snaps)).toEqual([]);

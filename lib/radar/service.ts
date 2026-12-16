@@ -9,6 +9,7 @@
 import { allowanceOf, balanceOf, supportsChain, toUnits, UNLIMITED } from "@/lib/chain";
 import { cacheGet, cacheGetMany, cacheSet, listWatch } from "@/lib/store";
 import * as zerion from "@/lib/zerion/client";
+import { grossUsd } from "./exposure";
 import { sampleApprovals, sampleSimple, sampleSnapshot, sampleWatch } from "./sample";
 import type { ApprovalEvent, CheckedApproval, Holding, WalletSnapshot, WatchEntry } from "./types";
 
@@ -173,7 +174,8 @@ export async function walletView(address: string): Promise<WalletView> {
     if (!a.chains.includes(h.chain)) a.chains.push(h.chain);
     byDapp.set(h.dappId, a);
   }
-  const apps = [...byDapp.values()].map((a) => ({ ...a, share: snap.totalUsd > 0 ? a.valueUsd / snap.totalUsd : 0 })).sort((a, b) => b.valueUsd - a.valueUsd);
+  const gross = grossUsd(snap);
+  const apps = [...byDapp.values()].map((a) => ({ ...a, share: gross > 0 ? Math.min(1, a.valueUsd / gross) : 0 })).sort((a, b) => b.valueUsd - a.valueUsd);
   return {
     address,
     org: watch.find((w) => w.address === address)?.org ?? null,

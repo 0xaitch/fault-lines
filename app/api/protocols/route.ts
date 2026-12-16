@@ -25,7 +25,11 @@ export async function GET() {
         audits: s.llama?.audits ?? null, hacks: s.hacks.length, contracts: s.contracts.length,
         opener: protocolOpener(s, watched),
       };
-    }).sort((a, b) => b.priority - a.priority);
+    })
+      // a lead is about money on the watchlist: a checked app none of it sits in (or an alias Zerion keeps
+      // under a second id, like aave-v3 next to aave-pool-v3) is left out
+      .filter((l) => l.watched.valueUsd > 0)
+      .sort((a, b) => b.priority - a.priority);
     return Response.json({ leads, sample: isSample() });
   } catch (err) {
     return failure("protocols", err);
