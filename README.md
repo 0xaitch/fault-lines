@@ -2,7 +2,7 @@
 
 **Who on your watchlist is inside a DeFi protocol, how much of their own money that is, and who can still be drained if it breaks.**
 
-**Live: [fault-lines-jade.vercel.app](https://fault-lines-jade.vercel.app)**
+**Live: [fault-lines-radar.vercel.app](https://fault-lines-radar.vercel.app)**
 
 The name: a fault line is where the ground cracks first. Fault Lines maps where your watchlist's money would crack if a protocol broke, before it does.
 
@@ -142,7 +142,7 @@ With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the watchlist and cache
 
 Set `ZERION_API_KEY`, the two Supabase variables and `FAULT_LINES_TOKEN` in the host's environment settings. In production, scanning, importing and changing the watchlist require `FAULT_LINES_TOKEN` (entered once on the Watchlist page and kept in that browser). The wallet view and approval checks are open but rate limited per IP. Detection runs and token changes also need the token.
 
-**Webhooks.** Set `PUBLIC_URL` to the deployed address (for example `https://fault-lines-jade.vercel.app`); the callback is `PUBLIC_URL/api/webhooks/zerion`. Zerion must approve that host for production keys (request it in the Zerion dashboard); test hosts such as webhook.site work without. Then use **Sync watched wallets** on the Pipeline page.
+**Webhooks.** Set `PUBLIC_URL` to the deployed address (for example `https://fault-lines-radar.vercel.app`); the callback is `PUBLIC_URL/api/webhooks/zerion`. Zerion must approve that host for production keys (request it in the Zerion dashboard); test hosts such as webhook.site work without. Then use **Sync watched wallets** on the Pipeline page.
 
 **Scheduling detection.** Vercel's free plan runs scheduled jobs only once a day, so the check is scheduled from Supabase instead: the commented block at the end of `0002_detection.sql` uses `pg_cron` and `pg_net` to POST to `/api/detect` every 15 minutes with the token. Locally, use **Check now** or tick **Keep checking** on the Alerts page.
 
