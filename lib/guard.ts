@@ -18,7 +18,11 @@ export function needsToken(req: Request): Response | null {
   const got = req.headers.get("x-fault-lines-token") ?? "";
   const a = Buffer.from(got);
   const b = Buffer.from(want);
-  return a.length === b.length && timingSafeEqual(a, b) ? null : Response.json({ error: "Wrong or missing access token" }, { status: 401 });
+  if (a.length === b.length && timingSafeEqual(a, b)) return null;
+  const error = got
+    ? "Locked: the access token saved in this browser is wrong. Update it in Access token on the Watchlist page."
+    : "Locked: this needs the access token. Save it once in Access token on the Watchlist page.";
+  return Response.json({ error }, { status: 401 });
 }
 
 const hits = new Map<string, { n: number; reset: number }>();
