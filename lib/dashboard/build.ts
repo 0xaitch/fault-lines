@@ -94,7 +94,12 @@ export function buildDashboard(x: DashInput): Dashboard {
   const watchedApps = new Set(x.tokens.map((t) => t.dappId));
   const detectUsd = apps.filter((a) => watchedApps.has(a.dappId)).reduce((n, a) => n + a.valueUsd, 0);
   const measuredUsd = apps.filter((a) => a.risk !== null && a.label !== "unknown" && !a.partial).reduce((n, a) => n + a.valueUsd, 0);
-  const share = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
+  // never round a gap away: 99.6% shows as 99, not 100, and 0.4% as 1, not 0
+  const share = (n: number, d: number) => {
+    if (d <= 0) return 0;
+    const p = Math.round((n / d) * 100);
+    return n < d ? Math.max(n > 0 ? 1 : 0, Math.min(p, 99)) : p;
+  };
   const coverage: Coverage[] = [
     { key: "scanned", label: "Wallets scanned", value: share(x.snaps.length, x.wallets), note: `${x.snaps.length} of ${x.wallets} wallets have a scan on file` },
     { key: "rated", label: "Money rated", value: share(ratedUsd, inApps), note: `${share(ratedUsd, inApps)}% of money inside apps sits in an app with a risk score` },
