@@ -136,7 +136,7 @@ With a key:
 
 ### Storage
 
-With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the watchlist and cached scans live in Supabase. Run [`supabase/migrations/0001_fault_lines.sql`](supabase/migrations/0001_fault_lines.sql) and [`0002_detection.sql`](supabase/migrations/0002_detection.sql) once in the SQL editor. Without them, they're kept in `.data/` on disk, which works locally but not on Vercel.
+With `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the watchlist and cached scans live in Supabase. Run [`supabase/migrations/0001_fault_lines.sql`](supabase/migrations/0001_fault_lines.sql) and [`0002_detection.sql`](supabase/migrations/0002_detection.sql) once in the SQL editor. Without them, they're kept in `.data/` on disk, which works locally but not on Vercel. To move a local `.data/` into Supabase, run `node scripts/upload-local-data.mjs` with the two Supabase variables set (safe to re-run).
 
 ### Deploying
 
@@ -144,7 +144,7 @@ Set `ZERION_API_KEY`, the two Supabase variables and `FAULT_LINES_TOKEN` in the 
 
 **Webhooks.** Set `PUBLIC_URL` to the deployed address (for example `https://fault-lines-radar.vercel.app`); the callback is `PUBLIC_URL/api/webhooks/zerion`. Zerion must approve that host for production keys (request it in the Zerion dashboard); test hosts such as webhook.site work without. Then use **Sync watched wallets** on the Pipeline page.
 
-**Scheduling detection.** Vercel's free plan runs scheduled jobs only once a day, so the check is scheduled from Supabase instead: the commented block at the end of `0002_detection.sql` uses `pg_cron` and `pg_net` to POST to `/api/detect` every 15 minutes with the token. Locally, use **Check now** or tick **Keep checking** on the Alerts page.
+**Scheduling scans and detection.** Vercel's free plan runs scheduled jobs only once a day, so both are scheduled from Supabase instead: [`0003_schedule.sql`](supabase/migrations/0003_schedule.sql) uses `pg_cron` and `pg_net` to POST, every 15 minutes with the token, to `/api/scan` with `{"stale": true}` (scans the next 5 wallets whose scan is missing or over a day old) and to `/api/detect`. Locally, use **Check now** or tick **Keep checking** on the Alerts page.
 
 ---
 
