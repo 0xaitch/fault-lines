@@ -237,6 +237,34 @@ function Gauge({ value, tone }: { value: number | null; tone: string }) {
   );
 }
 
+type LabelPos = { x: number; y: number; textAnchor: "start" | "middle" | "end" };
+
+/**
+ * Names every dot it can: largest money first, each label tries right, left, above, then below its dot
+ * and takes the first spot that stays inside the plot and clear of other labels and dots. A dot with
+ * no free spot stays unlabelled (its name is on hover and in the table view).
+ */
+function placeLabels(pts: { id: string; name: string; cx: number; cy: number; value: number }[], box: { l: number; r: number; t: number; b: number }) {
+  const CH = 7.2, HGT = 14, GAP = 11;
+  const taken: { x0: number; x1: number; y0: number; y1: number }[] = pts.map((p) => ({ x0: p.cx - 7, x1: p.cx + 7, y0: p.cy - 7, y1: p.cy + 7 }));
+  const out = new Map<string, LabelPos>();
+  for (const p of pts.slice().sort((a, b) => b.value - a.value)) {
+    const w = p.name.length * CH;
+    const tries: [LabelPos, { x0: number; x1: number; y0: number; y1: number }][] = [
+      [{ x: p.cx + GAP, y: p.cy + 4, textAnchor: "start" }, { x0: p.cx + GAP, x1: p.cx + GAP + w, y0: p.cy - HGT / 2, y1: p.cy + HGT / 2 }],
+      [{ x: p.cx - GAP, y: p.cy + 4, textAnchor: "end" }, { x0: p.cx - GAP - w, x1: p.cx - GAP, y0: p.cy - HGT / 2, y1: p.cy + HGT / 2 }],
+      [{ x: p.cx, y: p.cy - GAP - 2, textAnchor: "middle" }, { x0: p.cx - w / 2, x1: p.cx + w / 2, y0: p.cy - GAP - HGT, y1: p.cy - GAP }],
+      [{ x: p.cx, y: p.cy + GAP + 10, textAnchor: "middle" }, { x0: p.cx - w / 2, x1: p.cx + w / 2, y0: p.cy + GAP, y1: p.cy + GAP + HGT }],
+    ];
+    for (const [pos, r] of tries) {
+      const inside = r.x0 >= box.l + 2 && r.x1 <= box.r - 2 && r.y0 >= box.t && r.y1 <= box.b;
+      const clear = taken.every((o) => r.x1 < o.x0 || r.x0 > o.x1 || r.y1 < o.y0 || r.y0 > o.y1);
+      if (inside && clear) { out.set(p.id, pos); taken.push(r); break; }
+    }
+  }
+  return out;
+}
+
 /** Rated apps: protocol risk across, watched money up (log scale). Hover or focus a dot for its numbers. */
 function Scatter({ apps }: { apps: AppPoint[] }) {
   const [hover, setHover] = useState<AppPoint | null>(null);
@@ -246,7 +274,7 @@ function Scatter({ apps }: { apps: AppPoint[] }) {
   const span = Math.max(1, hi - lo);
   const x = (r: number) => L + (r / 100) * (W - L - Rr);
   const y = (v: number) => T + (1 - (Math.log10(Math.max(1, v)) - lo) / span) * (H - T - B);
-  const labelled = new Set(apps.slice().sort((a, b) => b.valueUsd - a.valueUsd).slice(0, 3).map((a) => a.dappId));
+  const labels = placeLabels(apps.map((a) => ({ id: a.dappId, name: a.dappName, cx: x(a.risk ?? 0), cy: y(a.valueUsd), value: a.valueUsd })), { l: L, r: W - Rr, t: T, b: H - B });
   return (
     <div className="scatter">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Rated apps by protocol risk and watched money">
@@ -270,7 +298,7 @@ function Scatter({ apps }: { apps: AppPoint[] }) {
             <g key={a.dappId} tabIndex={0} onMouseEnter={() => setHover(a)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(a)} onBlur={() => setHover(null)} className="dot">
               <circle cx={cx} cy={cy} r="14" fill="transparent" />
               <circle cx={cx} cy={cy} r={hover?.dappId === a.dappId ? 8 : 6} fill={a.partial ? "var(--panel)" : c} stroke={a.partial ? c : "var(--panel)"} strokeWidth="2" />
-              {labelled.has(a.dappId) && <text x={cx + (cx > W - 140 ? -11 : 11)} y={cy + 4} textAnchor={cx > W - 140 ? "end" : "start"} className="dot-label">{a.dappName}</text>}
+              {labels.has(a.dappId) && <text {...labels.get(a.dappId)} className="dot-label">{a.dappName}</text>}
             </g>
           );
         })}
