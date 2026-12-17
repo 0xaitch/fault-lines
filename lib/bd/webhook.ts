@@ -95,11 +95,31 @@ export async function syncSubscription(leads: Lead[]): Promise<WebhookState> {
   if (state.id) await zsend("DELETE", `/tx-subscriptions/${encodeURIComponent(state.id)}`).catch(() => null);
   let next: WebhookState = { ...state, id: null, wallets, expiresAt: null, syncedAt: new Date().toISOString(), error: null };
   if (wallets.length) {
+    const expiresAt = new Date(Date.now() + WEEK - 5 * 60_000).toISOString();
+    type Created = { data?: { id?: string; attributes?: { expires_at?: string | null } } };
+    const create = (addresses: string[]) => zsend<Created>("POST", "/tx-subscriptions", {
+      callback_url: url, addresses, expires_at: expiresAt, filters: { exclude: { is_spam: true } },
+    });
     try {
-      const expiresAt = new Date(Date.now() + WEEK - 5 * 60_000).toISOString();
-      const created = await zsend<{ data?: { id?: string; attributes?: { expires_at?: string | null } } }>("POST", "/tx-subscriptions", {
-        callback_url: url, addresses: wallets, expires_at: expiresAt, filters: { exclude: { is_spam: true } },
-      });
+      let created: Created | null;
+      try {
+        created = await create(wallets);
+      } catch (err) {
+        // Zerion refuses the whole list if one address is "untrackable" (e.g. some contracts):
+        // try each alone, keep the ones it accepts, and subscribe those
+        if (!/untrackable/i.test((err as Error).message) || wallets.length < 2) throw err;
+        const ok: string[] = [];
+        for (const w of wallets) {
+          const one = await create([w]).catch(() => null);
+          if (one?.data?.id) {
+            ok.push(w);
+            await zsend("DELETE", `/tx-subscriptions/${encodeURIComponent(one.data.id)}`).catch(() => null);
+          }
+        }
+        if (!ok.length) throw err;
+        next = { ...next, wallets: ok };
+        created = await create(ok);
+      }
       next = { ...next, id: created?.data?.id ?? null, expiresAt: created?.data?.attributes?.expires_at ?? expiresAt };
     } catch (err) {
       next = { ...next, error: (err as Error).message.slice(0, 200) };

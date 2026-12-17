@@ -35,18 +35,25 @@ export function parseCharts(body: LlamaChart): Map<string, ChartPoint[]> {
   return out;
 }
 
+/** Why the last DefiLlama request failed, if it did (shown in the run summary). */
+export let llamaError: string | null = null;
+
 /** Recent price points per coin key (lowercase). Missing coins are simply absent; never throws. */
 export async function llamaCharts(coins: string[]): Promise<Map<string, ChartPoint[]>> {
   const out = new Map<string, ChartPoint[]>();
+  llamaError = null;
   const unique = [...new Set(coins.map((c) => c.toLowerCase()))];
   for (let i = 0; i < unique.length; i += BATCH) {
     const url = `https://coins.llama.fi/chart/${unique.slice(i, i + BATCH).join(",")}?span=${SPAN}&period=5m`;
     try {
-      const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
-      if (!res.ok) continue;
+      const res = await fetch(url, { cache: "no-store", headers: { accept: "application/json", "user-agent": "fault-lines-radar" }, signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) {
+        llamaError = `DefiLlama prices: HTTP ${res.status}`;
+        continue;
+      }
       for (const [k, v] of parseCharts((await res.json()) as LlamaChart)) out.set(k, v);
-    } catch {
-      /* DefiLlama down: those tokens fall back to Zerion */
+    } catch (err) {
+      llamaError = `DefiLlama prices: ${(err as Error).message}`; // those tokens fall back to Zerion
     }
   }
   return out;

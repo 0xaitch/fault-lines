@@ -17,6 +17,7 @@ import * as zerion from "@/lib/zerion/client";
 import { assess, spark } from "./assess";
 import { matchHack } from "./confirm";
 import { llamaHacks } from "./llama";
+import * as prices from "./prices";
 import { ETH_COIN, fresh, llamaCharts, llamaCoin } from "./prices";
 import { sampleChart, sampleTokens } from "./sample";
 import type { Alert, ChartPoint, Check, WatchedToken } from "./types";
@@ -70,6 +71,8 @@ export async function runDetection(force = false): Promise<RunSummary> {
   // 1–2. price checks
   if (tokens.length) {
     const llama = isSample() ? new Map<string, ChartPoint[]>() : await llamaCharts([ETH_COIN, ...tokens.map((t) => llamaCoin(t.chain, t.address))]);
+    if (prices.llamaError) summary.errors.push(prices.llamaError);
+    else if (!isSample() && !fresh(llama.get(ETH_COIN))) summary.errors.push(`DefiLlama prices: no fresh data (${llama.size} coins returned)`);
     const prevChecks = new Map((await latestChecks()).map((c) => [c.tokenId, c]));
     let eth: ChartPoint[] | null = fresh(llama.get(ETH_COIN)) ? llama.get(ETH_COIN)! : null;
     const ethSeries = async (): Promise<ChartPoint[]> => {
