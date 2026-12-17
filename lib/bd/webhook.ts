@@ -134,7 +134,7 @@ export async function syncSubscription(leads: Lead[]): Promise<WebhookState> {
       let created: SubReply = null;
       // Zerion refuses the whole list if one address is "untrackable" (some contracts): find those
       // one at a time (paced, the free plan throttles bursts), remember them, refill the slots, retry
-      for (let round = 0; round < 3 && !subId(created); round++) {
+      for (let round = 0; round < 6 && !subId(created); round++) {
         try {
           created = await withRetry(() => create(wallets));
         } catch (err) {
@@ -154,6 +154,7 @@ export async function syncSubscription(leads: Lead[]): Promise<WebhookState> {
           await pause(2500);
         }
       }
+      if (!subId(created)) throw new Error("Couldn't find wallets Zerion can track yet; sync again to keep looking");
       next = { ...next, id: subId(created), expiresAt: subExpiry(created) ?? expiresAt };
     } catch (err) {
       next = { ...next, error: (err as Error).message.slice(0, 200) };
