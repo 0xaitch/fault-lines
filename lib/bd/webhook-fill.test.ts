@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fillWallets } from "./webhook";
+import { fillWallets, subId } from "./webhook";
 
 describe("webhook wallet slots", () => {
   it("keeps lead wallets first, then fills with the largest treasuries", () => {
@@ -14,5 +14,13 @@ describe("webhook wallet slots", () => {
 
   it("never exceeds the slot count", () => {
     expect(fillWallets(["a", "b", "c"], [{ address: "d", totalUsd: 1 }], 2)).toEqual(["a", "b"]);
+  });
+});
+
+describe("subscription id", () => {
+  it("reads Zerion's reply bare or wrapped in data", () => {
+    expect(subId({ id: "a" })).toBe("a");
+    expect(subId({ data: { id: "b" } })).toBe("b");
+    expect(subId(null)).toBeNull();
   });
 });

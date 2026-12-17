@@ -16,9 +16,10 @@ const LLAMA_CHAIN: Record<string, string> = {
 export const ETH_COIN = "coingecko:ethereum";
 export const llamaCoin = (chain: string, address: string) => `${LLAMA_CHAIN[chain] ?? chain}:${address.toLowerCase()}`;
 
-/** 12 hours of 5-minute points: enough for the 1h change, the 6h sparkline and the peg history. */
-const SPAN = 144;
-const BATCH = 40;
+/** 8 hours of 5-minute points: enough for the 1h change, the 6h sparkline and the peg history. */
+const SPAN = 96;
+/** DefiLlama allows at most 500 points per request (coins × span). */
+const BATCH = Math.max(1, Math.floor(500 / SPAN));
 
 interface LlamaChart { coins?: Record<string, { prices?: { timestamp: number; price: number }[] }> }
 

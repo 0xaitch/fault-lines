@@ -11,7 +11,7 @@
  */
 import { createVerify } from "node:crypto";
 import { docGet, docPut } from "@/lib/store";
-import { zsend } from "@/lib/zerion/client";
+import { zget, zsend } from "@/lib/zerion/client";
 import { cachedSnapshots, watchlist } from "@/lib/radar/service";
 import type { Lead } from "./types";
 
@@ -86,22 +86,36 @@ export function pickWallets(leads: Lead[], max = FREE_WALLETS): string[] {
   return out;
 }
 
+/** Zerion answers a created subscription either bare or wrapped in `data`. */
+type SubReply = { id?: string; attributes?: { expires_at?: string | null }; data?: { id?: string; attributes?: { expires_at?: string | null } } } | null;
+export const subId = (r: SubReply) => r?.id ?? r?.data?.id ?? null;
+const subExpiry = (r: SubReply) => r?.attributes?.expires_at ?? r?.data?.attributes?.expires_at ?? null;
+
+/** Delete every subscription on the key (the free plan allows one), including any left by a failed sync. */
+async function clearSubscriptions(known: string | null) {
+  const ids = new Set<string>(known ? [known] : []);
+  try {
+    const list = await zget<{ data?: { id: string }[] }>("/tx-subscriptions", {});
+    for (const s of list.data ?? []) ids.add(s.id);
+  } catch { /* listing is best effort */ }
+  for (const id of ids) await zsend("DELETE", `/tx-subscriptions/${encodeURIComponent(id)}`).catch(() => null);
+}
+
 export async function syncSubscription(leads: Lead[]): Promise<WebhookState> {
   const state = await webhookState();
   const url = callbackUrl();
   if (!url) throw Object.assign(new Error("Set PUBLIC_URL to the deployed address first; Zerion can't call a local dev server."), { status: 400 });
   const wallets = await chooseWallets(leads);
   // the free plan allows a single subscription, so replace it rather than adding another
-  if (state.id) await zsend("DELETE", `/tx-subscriptions/${encodeURIComponent(state.id)}`).catch(() => null);
+  await clearSubscriptions(state.id);
   let next: WebhookState = { ...state, id: null, wallets, expiresAt: null, syncedAt: new Date().toISOString(), error: null };
   if (wallets.length) {
     const expiresAt = new Date(Date.now() + WEEK - 5 * 60_000).toISOString();
-    type Created = { data?: { id?: string; attributes?: { expires_at?: string | null } } };
-    const create = (addresses: string[]) => zsend<Created>("POST", "/tx-subscriptions", {
+    const create = (addresses: string[]) => zsend<SubReply>("POST", "/tx-subscriptions", {
       callback_url: url, addresses, expires_at: expiresAt, filters: { exclude: { is_spam: true } },
     });
     try {
-      let created: Created | null;
+      let created: SubReply;
       try {
         created = await create(wallets);
       } catch (err) {
@@ -111,16 +125,17 @@ export async function syncSubscription(leads: Lead[]): Promise<WebhookState> {
         const ok: string[] = [];
         for (const w of wallets) {
           const one = await create([w]).catch(() => null);
-          if (one?.data?.id) {
+          const id = subId(one);
+          if (id) {
             ok.push(w);
-            await zsend("DELETE", `/tx-subscriptions/${encodeURIComponent(one.data.id)}`).catch(() => null);
+            await zsend("DELETE", `/tx-subscriptions/${encodeURIComponent(id)}`).catch(() => null);
           }
         }
         if (!ok.length) throw err;
         next = { ...next, wallets: ok };
         created = await create(ok);
       }
-      next = { ...next, id: created?.data?.id ?? null, expiresAt: created?.data?.attributes?.expires_at ?? expiresAt };
+      next = { ...next, id: subId(created), expiresAt: subExpiry(created) ?? expiresAt };
     } catch (err) {
       next = { ...next, error: (err as Error).message.slice(0, 200) };
     }
