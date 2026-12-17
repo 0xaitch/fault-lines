@@ -40,6 +40,7 @@ export interface Check extends Assessment {
   at: string;
   spark: number[];              // last 6 hours, ~5-minute steps, for a sparkline
   ethSpark: number[];
+  priceSource?: "DefiLlama" | "Zerion"; // where the price points came from (older checks: Zerion)
 }
 
 export type AlertStatus = "suspected" | "confirmed" | "unconfirmed" | "dismissed";

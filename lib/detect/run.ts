@@ -1,11 +1,13 @@
 /**
  * One detection run:
- *  1. price check: Zerion's day chart for ETH and for each watched token → assess() → save the check
+ *  1. price check: DefiLlama's 5-minute prices for ETH and every watched token (free, one request),
+ *     Zerion's day chart only for tokens DefiLlama doesn't price → assess() → save the check
  *  2. a "suspected" check opens an alert (one per token per day)
  *  3. DefiLlama's hack list confirms open alerts; alerts unconfirmed after 72h are marked so
  *  4. recent hacks of apps on the exposure map open confirmed alerts directly
- * Cost: (watched tokens + 1) Zerion requests. Runs closer together than DETECT_INTERVAL_MINUTES
- * are skipped unless forced, so a scheduler can call more often than the quota allows.
+ * Cost: no Zerion requests for tokens DefiLlama prices; the rest cost one each (plus ETH), at most
+ * once per ZERION_FALLBACK_MINUTES. Runs closer together than DETECT_INTERVAL_MINUTES are skipped
+ * unless forced, so a scheduler can call as often as it likes.
  */
 import { randomUUID } from "node:crypto";
 import { docDelete, docGet, docList, docPut } from "@/lib/store";
@@ -15,11 +17,14 @@ import * as zerion from "@/lib/zerion/client";
 import { assess, spark } from "./assess";
 import { matchHack } from "./confirm";
 import { llamaHacks } from "./llama";
+import { ETH_COIN, fresh, llamaCharts, llamaCoin } from "./prices";
 import { sampleChart, sampleTokens } from "./sample";
 import type { Alert, ChartPoint, Check, WatchedToken } from "./types";
 
 const DAY = 86400_000;
-export const intervalMinutes = () => Math.max(5, Number(process.env.DETECT_INTERVAL_MINUTES) || 60);
+export const intervalMinutes = () => Math.max(1, Number(process.env.DETECT_INTERVAL_MINUTES) || 5);
+/** Tokens DefiLlama doesn't price are checked on Zerion at most this often, to spare the allowance. */
+export const fallbackMinutes = () => Math.max(15, Number(process.env.ZERION_FALLBACK_MINUTES) || 60);
 
 export async function watchedTokens(): Promise<WatchedToken[]> {
   const list = await docList<WatchedToken>("token");
@@ -64,19 +69,38 @@ export async function runDetection(force = false): Promise<RunSummary> {
 
   // 1–2. price checks
   if (tokens.length) {
-    let eth: ChartPoint[] = [];
-    try {
-      eth = await chartOf("eth");
-      summary.zerionCalls++;
-    } catch (err) {
-      summary.errors.push(`ETH price: ${(err as Error).message}`);
-    }
+    const llama = isSample() ? new Map<string, ChartPoint[]>() : await llamaCharts([ETH_COIN, ...tokens.map((t) => llamaCoin(t.chain, t.address))]);
+    const prevChecks = new Map((await latestChecks()).map((c) => [c.tokenId, c]));
+    let eth: ChartPoint[] | null = fresh(llama.get(ETH_COIN)) ? llama.get(ETH_COIN)! : null;
+    const ethSeries = async (): Promise<ChartPoint[]> => {
+      if (eth) return eth;
+      try {
+        eth = await chartOf("eth");
+        summary.zerionCalls++;
+      } catch (err) {
+        summary.errors.push(`ETH price: ${(err as Error).message}`);
+        eth = [];
+      }
+      return eth;
+    };
     for (const t of tokens) {
       try {
-        const pts = await chartOf(t.fungibleId);
-        summary.zerionCalls++;
-        const a = assess(t.symbol, t.mode, pts, eth);
-        const check: Check = { ...a, tokenId: t.id, dappId: t.dappId, symbol: t.symbol, at: new Date().toISOString(), spark: spark(pts), ethSpark: spark(eth) };
+        const fromLlama = llama.get(llamaCoin(t.chain, t.address));
+        let pts: ChartPoint[];
+        let priceSource: Check["priceSource"];
+        if (fresh(fromLlama)) {
+          pts = fromLlama;
+          priceSource = "DefiLlama";
+        } else {
+          const prev = prevChecks.get(t.id);
+          if (!isSample() && prev?.priceSource === "Zerion" && now - Date.parse(prev.at) < (fallbackMinutes() - 1) * 60_000) continue;
+          pts = await chartOf(t.fungibleId);
+          summary.zerionCalls++;
+          priceSource = "Zerion";
+        }
+        const ethPts = await ethSeries();
+        const a = assess(t.symbol, t.mode, pts, ethPts);
+        const check: Check = { ...a, tokenId: t.id, dappId: t.dappId, symbol: t.symbol, at: new Date().toISOString(), spark: spark(pts), ethSpark: spark(ethPts), priceSource };
         await docPut("check", t.id, check);
         summary.checked++;
         const open = alerts.find((x) => x.tokenId === t.id && now - Date.parse(x.createdAt) < DAY);

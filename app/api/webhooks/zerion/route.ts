@@ -1,5 +1,6 @@
 import type { ZTx } from "@/lib/bd/logic";
 import { ingestWebhook } from "@/lib/bd/service";
+import { rescanWatched } from "@/lib/radar/service";
 import { freshTimestamp, noteDelivery, verifySignature, zerionCert } from "@/lib/bd/webhook";
 
 /**
@@ -22,9 +23,11 @@ export async function POST(req: Request) {
     const body = JSON.parse(raw) as { data?: { attributes?: { address?: string } }; included?: (ZTx & { type?: string })[] };
     const address = body.data?.attributes?.address?.toLowerCase() ?? "";
     const txs = (body.included ?? []).filter((x) => !x.type || x.type === "transactions");
-    const added = /^0x[0-9a-f]{40}$/.test(address) ? await ingestWebhook(address, txs) : 0;
+    const valid = /^0x[0-9a-f]{40}$/.test(address);
+    const added = valid ? await ingestWebhook(address, txs) : 0;
+    const rescanned = valid ? await rescanWatched(address) : false;
     await noteDelivery();
-    return Response.json({ ok: true, added });
+    return Response.json({ ok: true, added, rescanned });
   } catch (err) {
     console.error("[webhook]", err);
     // a 5xx makes Zerion retry, which is what we want for our own failures

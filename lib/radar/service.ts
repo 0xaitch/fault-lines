@@ -44,6 +44,24 @@ export async function snapshot(address: string, force = false): Promise<WalletSn
   return snap;
 }
 
+/**
+ * A watched wallet just transacted (Zerion webhook): rescan it now rather than waiting for the daily
+ * sweep. Several deliveries in a row (one per transaction) only cost one rescan per 10 minutes.
+ */
+export async function rescanWatched(address: string): Promise<boolean> {
+  if (isSample()) return false;
+  const addr = address.toLowerCase();
+  if (!(await watchlist()).some((w) => w.address === addr)) return false;
+  if (await cacheGet<WalletSnapshot>(`snap:${addr}`, 10 * 60_000)) return false;
+  try {
+    await snapshot(addr, true);
+    return true;
+  } catch (err) {
+    console.error("[rescan]", (err as Error).message);
+    return false;
+  }
+}
+
 /** Cached snapshots for the given wallets (no Zerion calls). */
 export async function cachedSnapshots(watch: WatchEntry[]): Promise<Map<string, WalletSnapshot>> {
   if (isSample()) return new Map(watch.map((w) => [w.address, sampleSnapshot(w.address)]));

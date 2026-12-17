@@ -2,12 +2,13 @@ import { z } from "zod";
 import { failure, needsToken } from "@/lib/guard";
 import { sameProtocol } from "@/lib/detect/confirm";
 import { llamaHacks } from "@/lib/detect/llama";
-import { allAlerts, intervalMinutes, lastRun, latestChecks, runDetection, watchedTokens } from "@/lib/detect/run";
+import { allAlerts, fallbackMinutes, intervalMinutes, lastRun, latestChecks, runDetection, watchedTokens } from "@/lib/detect/run";
 import { buildMap } from "@/lib/radar/exposure";
 import { cachedSnapshots, isSample, watchlist } from "@/lib/radar/service";
 import { lastQuota } from "@/lib/zerion/client";
 import { incidentProgress } from "@/lib/bd/logic";
 import { listLeads } from "@/lib/bd/service";
+import { renewIfDue } from "@/lib/bd/webhook";
 
 const Body = z.object({ force: z.boolean().default(false) });
 
@@ -21,7 +22,10 @@ export async function POST(req: Request) {
   if (denied) return denied;
   const { force } = Body.parse((await req.json().catch(() => ({}))) ?? {});
   try {
-    return Response.json(await runDetection(force));
+    const summary = await runDetection(force);
+    // keep the wallet webhook alive (free plan subscriptions expire weekly); never fails the check
+    if (!isSample()) await renewIfDue(await listLeads()).catch((err) => console.error("[webhook renew]", (err as Error).message));
+    return Response.json(summary);
   } catch (err) {
     return failure("detect", err);
   }
@@ -42,9 +46,12 @@ export async function GET() {
       });
     const interval = intervalMinutes();
     const runsPerDay = Math.floor(1440 / interval);
+    // tokens DefiLlama prices cost nothing; the rest are checked on Zerion at most every fallbackMinutes()
+    const onZerion = checks.filter((c) => c.priceSource !== "DefiLlama" && tokens.some((t) => t.id === c.tokenId)).length;
+    const zerionRunsPerDay = Math.floor(1440 / Math.max(interval, fallbackMinutes()));
     return Response.json({
       tokens, checks, alerts, lastRun: run, recentHacks: recent, intervalMinutes: interval,
-      cost: { perRun: tokens.length + 1, runsPerDay, perDay: (tokens.length + 1) * runsPerDay },
+      cost: { perRun: onZerion ? onZerion + 1 : 0, runsPerDay, perDay: onZerion ? (onZerion + 1) * zerionRunsPerDay : 0, onZerion, onLlama: tokens.length - onZerion },
       quota: await lastQuota(), sample: isSample(),
       pipeline: incidentProgress(await listLeads()), // counts only, no contact details
       apps: rows.slice(0, 40).map((r) => ({ dappId: r.dappId, dappName: r.dappName, valueUsd: r.valueUsd })),

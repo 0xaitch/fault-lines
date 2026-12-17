@@ -1,19 +1,19 @@
 import { failure, needsToken } from "@/lib/guard";
 import { listLeads } from "@/lib/bd/service";
-import { callbackUrl, pickWallets, syncSubscription, webhookState } from "@/lib/bd/webhook";
+import { callbackUrl, chooseWallets, syncSubscription, webhookState } from "@/lib/bd/webhook";
 import { isSample } from "@/lib/radar/service";
 
 export async function GET(req: Request) {
   const denied = needsToken(req);
   if (denied) return denied;
   try {
-    return Response.json({ ...(await webhookState()), callbackUrl: callbackUrl(), wouldWatch: pickWallets(await listLeads()) });
+    return Response.json({ ...(await webhookState()), callbackUrl: callbackUrl(), wouldWatch: await chooseWallets(await listLeads()) });
   } catch (err) {
     return failure("webhook", err);
   }
 }
 
-/** Points Zerion's webhook at the wallets of the warmest leads (re-created each time; free plan: 5 wallets, 7 days). */
+/** Points Zerion's webhook at the warmest leads' wallets, then the largest treasuries (re-created each time; free plan: 5 wallets, 7 days). */
 export async function POST(req: Request) {
   const denied = needsToken(req);
   if (denied) return denied;

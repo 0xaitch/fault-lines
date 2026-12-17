@@ -5,11 +5,14 @@
  * Signature: X-Signature is base64 RSA-SHA256 over `${X-Timestamp}\n${raw body}\n`, checked against
  * the certificate at X-Certificate-URL, which must be on zerion.io.
  * Free plan: one subscription, at most 5 wallets, expiring after 7 days, so sync re-creates it with
- * the 5 warmest leads' wallets. The callback host must be whitelisted by Zerion for production keys.
+ * the warmest leads' wallets, then fills any free slots with the largest watched treasury wallets
+ * (a delivery for one of those rescans it at once). The callback host must be whitelisted by Zerion
+ * for production keys.
  */
 import { createVerify } from "node:crypto";
 import { docGet, docPut } from "@/lib/store";
 import { zsend } from "@/lib/zerion/client";
+import { cachedSnapshots, watchlist } from "@/lib/radar/service";
 import type { Lead } from "./types";
 
 export const FREE_WALLETS = 5;
@@ -54,6 +57,25 @@ export const webhookState = async (): Promise<WebhookState> =>
 
 export const callbackUrl = () => (process.env.PUBLIC_URL ? `${process.env.PUBLIC_URL.replace(/\/$/, "")}/api/webhooks/zerion` : null);
 
+/** Pure: lead wallets first, then the largest treasury wallets (by last scanned value) to fill the slots. */
+export function fillWallets(fromLeads: string[], treasuries: { address: string; totalUsd: number }[], max = FREE_WALLETS): string[] {
+  const out = fromLeads.slice(0, max);
+  for (const t of [...treasuries].sort((a, b) => b.totalUsd - a.totalUsd)) {
+    if (out.length >= max) break;
+    if (!out.includes(t.address.toLowerCase())) out.push(t.address.toLowerCase());
+  }
+  return out;
+}
+
+export const walletSlots = () => Number(process.env.ZERION_WEBHOOK_WALLETS) || FREE_WALLETS;
+
+/** What the subscription would watch now: warm leads, then the biggest treasuries. */
+export async function chooseWallets(leads: Lead[]): Promise<string[]> {
+  const watch = await watchlist();
+  const snaps = await cachedSnapshots(watch);
+  return fillWallets(pickWallets(leads, walletSlots()), [...snaps.values()].map((s) => ({ address: s.address, totalUsd: s.totalUsd })), walletSlots());
+}
+
 /** The wallets worth watching: open leads you've contacted, most recently active first. */
 export function pickWallets(leads: Lead[], max = FREE_WALLETS): string[] {
   const order = leads
@@ -68,7 +90,7 @@ export async function syncSubscription(leads: Lead[]): Promise<WebhookState> {
   const state = await webhookState();
   const url = callbackUrl();
   if (!url) throw Object.assign(new Error("Set PUBLIC_URL to the deployed address first; Zerion can't call a local dev server."), { status: 400 });
-  const wallets = pickWallets(leads, Number(process.env.ZERION_WEBHOOK_WALLETS) || FREE_WALLETS);
+  const wallets = await chooseWallets(leads);
   // the free plan allows a single subscription, so replace it rather than adding another
   if (state.id) await zsend("DELETE", `/tx-subscriptions/${encodeURIComponent(state.id)}`).catch(() => null);
   let next: WebhookState = { ...state, id: null, wallets, expiresAt: null, syncedAt: new Date().toISOString(), error: null };
@@ -90,4 +112,14 @@ export async function syncSubscription(leads: Lead[]): Promise<WebhookState> {
 export async function noteDelivery() {
   const s = await webhookState();
   await docPut("meta", "webhook", { ...s, lastDeliveryAt: new Date().toISOString(), deliveries: s.deliveries + 1 });
+}
+
+/** Re-create the subscription when it's missing or expires within a day; at most one try a day. */
+export async function renewIfDue(leads: Lead[]): Promise<WebhookState | null> {
+  if (!callbackUrl()) return null;
+  const s = await webhookState();
+  const soon = !s.id || !s.expiresAt || Date.parse(s.expiresAt) - Date.now() < 86400_000;
+  const triedToday = s.syncedAt && Date.now() - Date.parse(s.syncedAt) < 86400_000;
+  if (!soon || triedToday) return null;
+  return syncSubscription(leads);
 }

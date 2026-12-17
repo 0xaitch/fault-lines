@@ -11,7 +11,7 @@ interface Status {
   tokens: WatchedToken[]; checks: Check[]; alerts: Alert[];
   lastRun: { at: string; summary: { checked: number; opened: number; confirmed: number; zerionCalls: number; errors: string[] } } | null;
   recentHacks: { name: string; date: string; amountUsd: number | null; technique: string | null; chains: string[]; onMap: { dappId: string; dappName: string; valueUsd: number } | null }[];
-  intervalMinutes: number; cost: { perRun: number; runsPerDay: number; perDay: number };
+  intervalMinutes: number; cost: { perRun: number; runsPerDay: number; perDay: number; onZerion: number; onLlama: number };
   quota: { dayLimit: number | null; dayRemaining: number | null; tier: string | null } | null;
   sample: boolean; apps: { dappId: string; dappName: string; valueUsd: number }[];
   pipeline: Record<string, { leads: number; contacted: number; replied: number; won: number }>;
@@ -290,7 +290,7 @@ export default function AlertsPage() {
 
         {data && (
           <Explain summary="How checks work, and what they cost">
-            <p>One check costs {data.cost.perRun} Zerion requests (each watched token plus ETH), from the standard allowance: about {data.cost.perDay} a day at one check every {data.intervalMinutes} minutes.{data.quota?.dayLimit ? ` Your plan allows ${data.quota.dayLimit} a day${data.cost.perDay > data.quota.dayLimit * 0.6 ? ", so watch fewer tokens or raise DETECT_INTERVAL_MINUTES" : ""}.` : ""}</p>
+            <p>Prices come from DefiLlama&apos;s free price feed in 5-minute steps, one request for every watched token, so a check every {data.intervalMinutes} minutes costs no Zerion requests.{data.cost.onZerion ? ` ${data.cost.onZerion} token${data.cost.onZerion === 1 ? " isn't" : "s aren't"} on DefiLlama and ${data.cost.onZerion === 1 ? "is" : "are"} checked on Zerion instead, at most hourly: about ${data.cost.perDay} Zerion requests a day.` : ""}{data.quota?.dayLimit && data.cost.perDay > data.quota.dayLimit * 0.6 ? ` Your plan allows ${data.quota.dayLimit} a day, so watch fewer of those tokens or raise ZERION_FALLBACK_MINUTES.` : ""}</p>
             <p>Once deployed, a scheduler runs the check (see the README). A hack in the last week on an app on your map opens an alert on the next check, even without a price signal.</p>
           </Explain>
         )}
