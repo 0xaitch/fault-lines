@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import type { Lead, Nudge, Stage } from "@/lib/bd/types";
 import { api, usd } from "../_ui/client";
-import { Icon, PageHead } from "../_ui/kit";
+import { InfoTip, Icon, PageHead } from "../_ui/kit";
 import { SampleBanner } from "../_ui/sample-banner";
 
 interface Incident { alertId: string; dappName: string; status: string | null; createdAt: string | null; leads: number; contacted: number; replied: number; won: number }
@@ -158,7 +158,7 @@ function Pipeline() {
 
         {data && data.incidents.length > 0 && !incidentFilter && (
           <div className="panel flush">
-            <div className="panel-head"><h2 className="grow">Reach per incident</h2></div>
+            <div className="panel-head"><h2 className="grow">Reach per incident <InfoTip label="What is reach per incident?"><b>What it shows</b><span>For each exploit alert, how many exposed organisations became leads, and how far they got.</span><b>The stages</b><span>Leads, then contacted, replied and won. Click an incident to see only its leads.</span></InfoTip></h2></div>
             <div className="scroll">
               <table className="stack">
                 <thead><tr><th>Incident</th><th className="n">Leads</th><th className="n">Contacted</th><th className="n">Replied</th><th className="n">Won</th></tr></thead>

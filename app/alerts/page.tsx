@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Alert, Check, WatchedToken, WatchMode } from "@/lib/detect/types";
 import type { TokenSuggestion } from "@/lib/detect/llama";
 import { api, usd } from "../_ui/client";
-import { Explain, HealthBadge, Icon, PageHead } from "../_ui/kit";
+import { InfoTip, Explain, HealthBadge, Icon, PageHead } from "../_ui/kit";
 import { SampleBanner } from "../_ui/sample-banner";
 
 interface Status {
@@ -190,7 +190,7 @@ export default function AlertsPage() {
         {open.map(card)}
 
         <div className="panel flush" style={{ marginTop: open.length ? 24 : 0 }}>
-          <div className="panel-head"><h2 className="grow">Watched tokens <span className="count">{data?.tokens.length ?? 0}</span></h2></div>
+          <div className="panel-head"><h2 className="grow">Watched tokens <span className="count">{data?.tokens.length ?? 0}</span> <InfoTip label="How are tokens checked?"><b>Watching for</b><span>Price vs ETH flags a fall against ETH, so a market-wide drop doesn’t count. Peg to $1 or Peg to 1 ETH flags a stable or staked token slipping off its peg.</span><b>Watch</b><span>Down 12% in an hour and 10 points worse than ETH, or 1% off peg.</span><b>Suspected exploit</b><span>Down 25% in an hour and 20 points worse than ETH, or 3% off peg. Opens an alert.</span><b>Last 6 hours</b><span>The token’s recent price line, for a quick look.</span></InfoTip></h2></div>
           {data && data.tokens.length === 0 ? <p className="muted" style={{ padding: "20px", margin: 0 }}>None yet. Add the token of an app you hold money in, or get suggestions from DefiLlama.</p> : (
             <div className="scroll">
               <table className="stack">
@@ -260,7 +260,7 @@ export default function AlertsPage() {
         )}
 
         <div className="panel flush">
-          <div className="panel-head"><h2 className="grow">Recent hacks <span className="count">last 30 days · DefiLlama</span></h2></div>
+          <div className="panel-head"><h2 className="grow">Recent hacks <span className="count">last 30 days · DefiLlama</span> <InfoTip label="Where do recent hacks come from?"><b>Source</b><span>DefiLlama’s public hack list. A hack can take a few hours to appear there.</span><b>On your map</b><span>How much watched money sits in the hacked app. Click it to see which organisations are exposed.</span></InfoTip></h2></div>
           {data && data.recentHacks.length === 0 ? <p className="muted" style={{ padding: "20px", margin: 0 }}>None listed, or DefiLlama didn&apos;t answer.</p> : (
             <div className="scroll">
               <table className="stack">

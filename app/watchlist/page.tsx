@@ -116,7 +116,7 @@ export default function WatchlistPage() {
               <span>Only in this browser. It&apos;s sent with each change and never shown again.</span>
             </InfoTip>
           </h2>
-          <p className="small muted">Only needed to change the watchlist or run scans. Hover the <b>i</b> for where to get it.</p>
+          <p className="small muted">Only needed to change the watchlist or run scans. Hover the info icon for where to get it.</p>
           <div className="row">
             <input ref={tokenRef} className="grow" style={{ width: "auto" }} type="password" aria-label="Access token" placeholder="Access token" autoComplete="off" />
             <button className="btn ghost" onClick={() => { const t = tokenRef.current?.value.trim() ?? ""; saveToken(t); setNote(t ? "Token saved in this browser." : "Token cleared."); }}>Save</button>

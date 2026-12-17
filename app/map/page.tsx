@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { MapRow } from "@/lib/radar/types";
 import { ago, api, pct, usd } from "../_ui/client";
-import { Distribution, Empty, Explain, fromControl, HealthBadge, Icon, PageHead, RiskBadge } from "../_ui/kit";
+import { InfoTip, Distribution, Empty, Explain, fromControl, HealthBadge, Icon, PageHead, RiskBadge } from "../_ui/kit";
 import { SampleBanner } from "../_ui/sample-banner";
 
 interface MapData {
@@ -158,7 +158,7 @@ export default function MapPage() {
         {data && data.wallets > 0 && (
           <div className="panel flush">
             <div className="panel-head">
-              <h2 className="grow">Apps <span className="count">{all.length}</span></h2>
+              <h2 className="grow">Apps <span className="count">{all.length}</span> <InfoTip label="What do these columns mean?"><b>Watched money</b><span>How much of your watchlist’s money sits in this app.</span><b>Largest dependence</b><span>The organisation with the biggest share of its own money here. Red means half or more.</span><b>Health</b><span>The app’s token price check from Alerts: Steady, Watch, Suspected exploit or Hacked. Not watched means no token is being checked.</span><b>Protocol risk</b><span>0 to 100 from who can change its code, past hacks, audits, recent upgrades and time live. Higher is riskier. Click Check protocol security to fill it in.</span></InfoTip></h2>
               <div style={{ width: 240 }}>
                 <label htmlFor="filter" className="sr">Filter apps</label>
                 <input id="filter" type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter apps…" />

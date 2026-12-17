@@ -27,11 +27,19 @@ export function Explain({ summary = "How this works", children }: { summary?: st
   );
 }
 
-/** A small "i" button that shows a note on hover, keyboard focus or tap. CSS only, so no hooks. */
-export function InfoTip({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A small info button that opens a note on hover, keyboard focus or tap. CSS only, so no hooks.
+ * Write the note as <b>short heading</b> then <span>plain sentence</span> pairs. Use align="end"
+ * near the right edge of the page so the note opens leftwards.
+ */
+export function InfoTip({ label, align, children }: { label: string; align?: "end"; children: ReactNode }) {
   return (
-    <span className="infotip">
-      <button type="button" className="infotip-btn" aria-label={label}>i</button>
+    <span className={`infotip${align === "end" ? " end" : ""}`}>
+      <button type="button" className="infotip-btn" aria-label={label}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+          <circle cx="12" cy="12" r="9" /><path d="M12 11v5.5" /><circle cx="12" cy="7.8" r=".6" fill="currentColor" />
+        </svg>
+      </button>
       <span className="infotip-pop" role="tooltip">{children}</span>
     </span>
   );

@@ -491,16 +491,28 @@ details.fold > div { padding: 0 20px 18px; }
 .tip { position: absolute; transform: translate(-50%, calc(-100% - 14px)); pointer-events: none; display: flex; flex-direction: column; gap: 2px; padding: 8px 11px; border-radius: 10px; font-size: 12px; white-space: nowrap; color: var(--mute); background: var(--glass-strong); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: var(--glass-shadow); z-index: 2; }
 .tip b { color: var(--ink); font-size: 13px; }
 
-/* "i" button with a hover / focus / tap note */
-.with-tip { display: flex; align-items: center; gap: 8px; }
-.infotip { position: relative; display: inline-flex; }
-.infotip-btn { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--mute); font: 600 12px/1 ui-serif, Georgia, serif; font-style: italic; cursor: help; }
-.infotip-btn:hover, .infotip-btn:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
-.infotip-pop { position: absolute; left: -8px; top: calc(100% + 10px); width: min(340px, 80vw); display: none; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); box-shadow: var(--glass-shadow); font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--mute); z-index: 20; }
-.infotip-pop b { color: var(--ink); font-size: 12.5px; margin-top: 6px; }
+/* "i" button with a note on hover, focus or tap: same glass, type and glow as the rest of the app */
+.with-tip { display: flex; align-items: center; gap: 6px; }
+.infotip { position: relative; display: inline-flex; vertical-align: middle; font-family: var(--font-sans), system-ui, sans-serif; text-transform: none; letter-spacing: normal; }
+.infotip-btn { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 0; background: transparent; color: var(--faint); cursor: help; transition: color .15s, box-shadow .15s, background .15s; }
+.infotip-btn:hover, .infotip-btn:focus-visible, .infotip:focus-within .infotip-btn { color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, transparent); box-shadow: 0 0 14px var(--glow); outline: none; }
+.infotip-pop {
+  position: absolute; left: -10px; top: calc(100% + 10px); z-index: 40; width: min(340px, 84vw);
+  display: none; flex-direction: column; gap: 3px; padding: 14px 16px 15px; border-radius: var(--r);
+  background: linear-gradient(160deg, color-mix(in oklab, var(--panel) 90%, var(--accent)), color-mix(in oklab, var(--panel) 96%, transparent) 70%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: var(--glass-shadow), 0 0 0 1px var(--line);
+  font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--mute); white-space: normal; text-align: left;
+}
+.infotip.end .infotip-pop { left: auto; right: -10px; }
+.infotip-pop b { font-family: var(--font-mono), ui-monospace, monospace; font-size: 10.5px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-top: 10px; }
 .infotip-pop b:first-child { margin-top: 0; }
-.infotip-pop code { font-size: 12px; color: var(--ink); }
+.infotip-pop strong { color: var(--ink); font-weight: 550; }
+.infotip-pop code { font-family: var(--font-mono), ui-monospace, monospace; font-size: 11.5px; color: var(--ink); }
 .infotip:hover .infotip-pop, .infotip:focus-within .infotip-pop { display: flex; }
+/* lift the card holding an open note above its neighbours, and stop clipped panels cutting it off */
+.glass:has(.infotip:hover, .infotip:focus-within), .stats > div:has(.infotip:hover, .infotip:focus-within) { z-index: 30; }
+.panel:has(.infotip:hover, .infotip:focus-within), .stats > div:has(.infotip:hover, .infotip:focus-within) { position: relative; z-index: 30; overflow: visible; }
 .table-view { margin-top: 8px; font-size: 12.5px; }
 .table-view summary { cursor: pointer; color: var(--mute); }
 .table-view table { margin-top: 8px; }

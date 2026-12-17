@@ -7,7 +7,7 @@ import { scoreExposure, type ScoreBreakdown } from "@/lib/radar/score";
 import type { CheckedApproval, Exposure } from "@/lib/radar/types";
 import type { ContractCandidate, ProtocolSecurity } from "@/lib/security/types";
 import { addrLink, ago, api, pct, short, txLink, usd } from "../../_ui/client";
-import { Distribution, Empty, Explain, fromControl, Icon, PageHead, RiskBadge, Ring } from "../../_ui/kit";
+import { InfoTip, Distribution, Empty, Explain, fromControl, Icon, PageHead, RiskBadge, Ring } from "../../_ui/kit";
 import { SampleBanner } from "../../_ui/sample-banner";
 
 interface SecData { dappName: string; security: ProtocolSecurity | null; fresh: boolean; candidates?: ContractCandidate[]; opener: string | null; sample?: boolean }
@@ -154,7 +154,7 @@ function Drill() {
         {data && rows.length === 0 && <Empty title="No exposure">No one on your watchlist has money in this app.</Empty>}
         {rows.length > 0 && (
           <div className="panel flush">
-            <div className="panel-head"><h2 className="grow">Exposed organisations <span className="count">ranked by score</span></h2></div>
+            <div className="panel-head"><h2 className="grow">Exposed organisations <span className="count">ranked by score</span> <InfoTip label="What do these columns mean?"><b>Exposed</b><span>Their money inside this app.</span><b>Of their money</b><span>That amount as a share of everything in their watched wallets.</span><b>Live approvals</b><span>Permissions their wallets gave this app’s contracts to move tokens, still active. If the app is hacked, those tokens can be drained even if nothing is deposited.</span><b>Score</b><span>0 to 100: how urgently to reach out. It weighs live approvals, protocol risk, share of their money, dollar size and how the money is held. Open a row to see the breakdown.</span></InfoTip></h2></div>
             <div className="scroll">
               <table className="stack">
                 <thead><tr><th>Organisation</th><th className="n">Exposed</th><th>Of their money</th><th>Live approvals</th><th>Score</th><th aria-hidden /></tr></thead>

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import { ago, api, usd } from "../_ui/client";
-import { Empty, Explain, fromControl, Icon, PageHead, RiskBadge } from "../_ui/kit";
+import { InfoTip, Empty, Explain, fromControl, Icon, PageHead, RiskBadge } from "../_ui/kit";
 import { SampleBanner } from "../_ui/sample-banner";
 
 interface Lead {
@@ -56,7 +56,7 @@ export default function ProtocolsPage() {
 
         {data && data.leads.length > 0 && (
           <div className="stats">
-            <div><b>{leads.length}</b><span>Leads (medium or high risk)</span></div>
+            <div><b>{leads.length}</b><span className="with-tip">Leads (medium or high risk) <InfoTip label="What is a protocol lead?"><b>What a lead is</b><span>A protocol whose own setup puts other teams’ money at risk, scored medium or high.</span><b>How risk is scored</b><span>0 to 100: who can change the code (35 points), hack record (20), audits (15), recent upgrades (15), time live (10) and unverified source (5). 55 and up is high, 30 to 54 medium.</span><b>What to do</b><span>Open a row for the findings and a first message to the protocol’s team.</span></InfoTip></span></div>
             <div className={high ? "crit" : undefined}><b>{high}</b><span>High risk</span></div>
             <div><b>{usd(inside)}</b><span>Watched money inside them</span></div>
           </div>

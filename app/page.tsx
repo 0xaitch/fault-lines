@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { AppPoint, Dashboard } from "@/lib/dashboard/build";
 import { ago, api, pct, usd } from "./_ui/client";
-import { Distribution, Explain, PageHead, Ring } from "./_ui/kit";
+import { Distribution, Explain, InfoTip, PageHead, Ring } from "./_ui/kit";
 import { SampleBanner } from "./_ui/sample-banner";
 
 type Dash = Dashboard & { sample: boolean };
@@ -52,7 +52,7 @@ function Body({ d }: { d: Dash }) {
       <div className="dash-grid">
         {/* hero: the risk of the watched money */}
         <section className="glass s7 hero">
-          <div className="card-eyebrow">Watched-money risk</div>
+          <div className="with-tip"><div className="card-eyebrow">Watched-money risk</div><InfoTip label="What is watched-money risk?"><b>Watched money</b><span>Funds in the treasury wallets on your watchlist: DAOs, protocols and funds.</span><b>What the score means</b><span>How risky the apps holding that money are, from 0 to 100. 55 and up is high, 30 to 54 medium, under 30 low.</span><b>How it’s worked out</b><span>Each app’s protocol risk, weighted by how much watched money sits in it. Apps not yet rated are left out and shown grey, never counted as safe.</span></InfoTip></div>
           <div className="hero-body">
             <Gauge value={d.risk.score} tone={TONE[d.risk.label]} />
             <div className="hero-copy">
@@ -136,7 +136,7 @@ function Body({ d }: { d: Dash }) {
 
         {/* upgrade control */}
         <section className="glass s4">
-          <div className="card-head"><div className="card-eyebrow">Who can upgrade</div></div>
+          <div className="card-head"><div className="with-tip"><div className="card-eyebrow">Who can upgrade</div><InfoTip label="What does who can upgrade mean?" align="end"><b>What it shows</b><span>Who can change an app’s smart contracts after money is deposited.</span><b>Why it matters</b><span>A single key or a small multisig can swap the code at once. A timelock or a governance vote gives depositors time to leave.</span><b>Guarded</b><span>Contracts that can’t be upgraded, or only through a timelock or a vote.</span></InfoTip></div></div>
           {d.control.length ? (
             <>
               <div className="split" style={{ marginBottom: 16 }}>
@@ -156,7 +156,7 @@ function Body({ d }: { d: Dash }) {
 
         {/* detection */}
         <section className="glass s4">
-          <div className="card-head"><div className="card-eyebrow">Exploit detection</div><Link href="/alerts" className="sm">Alerts</Link></div>
+          <div className="card-head"><div className="with-tip"><div className="card-eyebrow">Exploit detection</div><InfoTip label="How does exploit detection work?"><b>What it watches</b><span>The token of each app on your map, priced every few minutes against ETH, so a market-wide fall doesn’t count.</span><b>Watch</b><span>Down 12% or more in an hour and at least 10 points worse than ETH, or a stable token 1% off its peg.</span><b>Suspected</b><span>Down 25% or more in an hour and 20 points worse than ETH, or 3% off its peg. This opens an alert.</span><b>Known hacks</b><span>A hack on DefiLlama’s list for an app on your map opens an alert too, even with no price move.</span></InfoTip></div><Link href="/alerts" className="sm">Alerts</Link></div>
           <div className="split">
             <Ring value={d.detection.tokens ? Math.round((d.detection.ok / Math.max(1, d.detection.ok + d.detection.watch + d.detection.suspected)) * 100) : null} caption="% calm" tone="var(--ok)" size={96} />
             <ul className="kvl grow">
@@ -177,7 +177,7 @@ function Body({ d }: { d: Dash }) {
 
         {/* quota */}
         <section className="glass s3">
-          <div className="card-head"><div className="card-eyebrow">Zerion today</div></div>
+          <div className="card-head"><div className="with-tip"><div className="card-eyebrow">Zerion today</div><InfoTip label="What is the Zerion allowance?" align="end"><b>What it shows</b><span>How much of today’s Zerion API allowance this app has used. Zerion supplies the wallet and position data.</span><b>Requests</b><span>Every call to Zerion counts here.</span><b>App positions</b><span>The heavier call that lists a wallet’s DeFi positions. Zerion caps it separately.</span><b>When it runs out</b><span>Scans pause until 00:00 UTC. Pages keep working from saved data.</span></InfoTip></div></div>
           {d.quota ? (
             <>
               <QuotaMeter label="Requests" q={d.quota.standard} />
