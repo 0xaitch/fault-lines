@@ -27,6 +27,16 @@ export function Explain({ summary = "How this works", children }: { summary?: st
   );
 }
 
+/** A small "i" button that shows a note on hover, keyboard focus or tap. CSS only, so no hooks. */
+export function InfoTip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="infotip">
+      <button type="button" className="infotip-btn" aria-label={label}>i</button>
+      <span className="infotip-pop" role="tooltip">{children}</span>
+    </span>
+  );
+}
+
 export function Empty({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="panel empty">

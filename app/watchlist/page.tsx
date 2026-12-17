@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { WatchEntry } from "@/lib/radar/types";
 import { api, savedToken, saveToken, short } from "../_ui/client";
-import { PageHead } from "../_ui/kit";
+import { InfoTip, PageHead } from "../_ui/kit";
 import { SampleBanner } from "../_ui/sample-banner";
 
 interface ListData { entries: WatchEntry[]; sample: boolean; storage: string }
@@ -104,8 +104,19 @@ export default function WatchlistPage() {
           <button className="btn" type="submit" disabled={busy}>Add to watchlist</button>
         </form>
         <div className="panel">
-          <h2>Access token</h2>
-          <p className="small muted">Needed when the server sets FAULT_LINES_TOKEN (always in production). Saved in this browser only.</p>
+          <h2 className="with-tip">Access token
+            <InfoTip label="What is the access token?">
+              <b>What it is</b>
+              <span>A password for changes: adding or importing wallets, removing them, and running scans. Looking around the app doesn&apos;t need it.</span>
+              <b>Where to find it</b>
+              <span>Ask whoever runs this app. They set it as <code>FAULT_LINES_TOKEN</code> in the host&apos;s settings (on Vercel: Project → Settings → Environment Variables).</span>
+              <b>Running your own copy?</b>
+              <span>Pick any long random string and put it in <code>FAULT_LINES_TOKEN</code> in your <code>.env</code> file or host settings, then enter the same value here.</span>
+              <b>Where it&apos;s kept</b>
+              <span>Only in this browser. It&apos;s sent with each change and never shown again.</span>
+            </InfoTip>
+          </h2>
+          <p className="small muted">Only needed to change the watchlist or run scans. Hover the <b>i</b> for where to get it.</p>
           <div className="row">
             <input ref={tokenRef} className="grow" style={{ width: "auto" }} type="password" aria-label="Access token" placeholder="Access token" autoComplete="off" />
             <button className="btn ghost" onClick={() => { const t = tokenRef.current?.value.trim() ?? ""; saveToken(t); setNote(t ? "Token saved in this browser." : "Token cleared."); }}>Save</button>
