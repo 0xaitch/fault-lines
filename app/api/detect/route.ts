@@ -10,6 +10,9 @@ import { incidentProgress } from "@/lib/bd/logic";
 import { listLeads } from "@/lib/bd/service";
 import { renewIfDue } from "@/lib/bd/webhook";
 
+/** A subscription sync may pace several Zerion requests (free plan throttling). */
+export const maxDuration = 120;
+
 const Body = z.object({ force: z.boolean().default(false) });
 
 /**

@@ -3,6 +3,9 @@ import { listLeads } from "@/lib/bd/service";
 import { callbackUrl, chooseWallets, syncSubscription, webhookState } from "@/lib/bd/webhook";
 import { isSample } from "@/lib/radar/service";
 
+/** A subscription sync may pace several Zerion requests (free plan throttling). */
+export const maxDuration = 120;
+
 export async function GET(req: Request) {
   const denied = needsToken(req);
   if (denied) return denied;

@@ -51,18 +51,19 @@ export async function zerionCert(url: string): Promise<string | null> {
 /** Deliveries older than this are refused (replays). */
 export const freshTimestamp = (ts: string, now = Date.now()) => Math.abs(now - Date.parse(ts)) < 10 * 60_000;
 
-export interface WebhookState { id: string | null; wallets: string[]; expiresAt: string | null; syncedAt: string | null; lastDeliveryAt: string | null; deliveries: number; error: string | null }
+export interface WebhookState { id: string | null; wallets: string[]; expiresAt: string | null; syncedAt: string | null; lastDeliveryAt: string | null; deliveries: number; error: string | null; untrackable?: string[] }
 export const webhookState = async (): Promise<WebhookState> =>
   (await docGet<WebhookState>("meta", "webhook")) ?? { id: null, wallets: [], expiresAt: null, syncedAt: null, lastDeliveryAt: null, deliveries: 0, error: null };
 
 export const callbackUrl = () => (process.env.PUBLIC_URL ? `${process.env.PUBLIC_URL.replace(/\/$/, "")}/api/webhooks/zerion` : null);
 
 /** Pure: lead wallets first, then the largest treasury wallets (by last scanned value) to fill the slots. */
-export function fillWallets(fromLeads: string[], treasuries: { address: string; totalUsd: number }[], max = FREE_WALLETS): string[] {
-  const out = fromLeads.slice(0, max);
+export function fillWallets(fromLeads: string[], treasuries: { address: string; totalUsd: number }[], max = FREE_WALLETS, skip: string[] = []): string[] {
+  const out = fromLeads.filter((w) => !skip.includes(w)).slice(0, max);
   for (const t of [...treasuries].sort((a, b) => b.totalUsd - a.totalUsd)) {
     if (out.length >= max) break;
-    if (!out.includes(t.address.toLowerCase())) out.push(t.address.toLowerCase());
+    const a = t.address.toLowerCase();
+    if (!out.includes(a) && !skip.includes(a)) out.push(a);
   }
   return out;
 }
@@ -70,10 +71,11 @@ export function fillWallets(fromLeads: string[], treasuries: { address: string; 
 export const walletSlots = () => Number(process.env.ZERION_WEBHOOK_WALLETS) || FREE_WALLETS;
 
 /** What the subscription would watch now: warm leads, then the biggest treasuries. */
-export async function chooseWallets(leads: Lead[]): Promise<string[]> {
+export async function chooseWallets(leads: Lead[], skip?: string[]): Promise<string[]> {
   const watch = await watchlist();
   const snaps = await cachedSnapshots(watch);
-  return fillWallets(pickWallets(leads, walletSlots()), [...snaps.values()].map((s) => ({ address: s.address, totalUsd: s.totalUsd })), walletSlots());
+  const untrackable = skip ?? (await webhookState()).untrackable ?? [];
+  return fillWallets(pickWallets(leads, walletSlots()), [...snaps.values()].map((s) => ({ address: s.address, totalUsd: s.totalUsd })), walletSlots(), untrackable);
 }
 
 /** The wallets worth watching: open leads you've contacted, most recently active first. */
@@ -84,6 +86,19 @@ export function pickWallets(leads: Lead[], max = FREE_WALLETS): string[] {
   const out: string[] = [];
   for (const l of order) for (const w of l.wallets) if (!out.includes(w) && out.length < max) out.push(w);
   return out;
+}
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Retry a Zerion write that was throttled (429), up to 3 times, 10 seconds apart. */
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (i >= 3 || !/throttled|rate limit|too many/i.test((err as Error).message)) throw err;
+      await pause(10_000);
+    }
+  }
 }
 
 /** Zerion answers a created subscription either bare or wrapped in `data`. */
@@ -105,7 +120,8 @@ export async function syncSubscription(leads: Lead[]): Promise<WebhookState> {
   const state = await webhookState();
   const url = callbackUrl();
   if (!url) throw Object.assign(new Error("Set PUBLIC_URL to the deployed address first; Zerion can't call a local dev server."), { status: 400 });
-  const wallets = await chooseWallets(leads);
+  const untrackable = new Set(state.untrackable ?? []);
+  let wallets = await chooseWallets(leads, [...untrackable]);
   // the free plan allows a single subscription, so replace it rather than adding another
   await clearSubscriptions(state.id);
   let next: WebhookState = { ...state, id: null, wallets, expiresAt: null, syncedAt: new Date().toISOString(), error: null };
@@ -115,25 +131,28 @@ export async function syncSubscription(leads: Lead[]): Promise<WebhookState> {
       callback_url: url, addresses, expires_at: expiresAt, filters: { exclude: { is_spam: true } },
     });
     try {
-      let created: SubReply;
-      try {
-        created = await create(wallets);
-      } catch (err) {
-        // Zerion refuses the whole list if one address is "untrackable" (e.g. some contracts):
-        // try each alone, keep the ones it accepts, and subscribe those
-        if (!/untrackable/i.test((err as Error).message) || wallets.length < 2) throw err;
-        const ok: string[] = [];
-        for (const w of wallets) {
-          const one = await create([w]).catch(() => null);
-          const id = subId(one);
-          if (id) {
-            ok.push(w);
-            await zsend("DELETE", `/tx-subscriptions/${encodeURIComponent(id)}`).catch(() => null);
+      let created: SubReply = null;
+      // Zerion refuses the whole list if one address is "untrackable" (some contracts): find those
+      // one at a time (paced, the free plan throttles bursts), remember them, refill the slots, retry
+      for (let round = 0; round < 3 && !subId(created); round++) {
+        try {
+          created = await withRetry(() => create(wallets));
+        } catch (err) {
+          if (!/untrackable/i.test((err as Error).message)) throw err;
+          for (const w of wallets) {
+            await pause(2500);
+            const one = await withRetry(() => create([w])).catch((e: Error) => {
+              if (/untrackable/i.test(e.message)) untrackable.add(w);
+              return null;
+            });
+            const id = subId(one);
+            if (id) await withRetry(() => zsend("DELETE", `/tx-subscriptions/${encodeURIComponent(id)}`)).catch(() => null);
           }
+          wallets = await chooseWallets(leads, [...untrackable]);
+          next = { ...next, wallets, untrackable: [...untrackable] };
+          if (!wallets.length) throw err;
+          await pause(2500);
         }
-        if (!ok.length) throw err;
-        next = { ...next, wallets: ok };
-        created = await create(ok);
       }
       next = { ...next, id: subId(created), expiresAt: subExpiry(created) ?? expiresAt };
     } catch (err) {

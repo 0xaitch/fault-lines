@@ -24,3 +24,10 @@ describe("subscription id", () => {
     expect(subId(null)).toBeNull();
   });
 });
+
+describe("untrackable wallets", () => {
+  it("skips them and fills the slot with the next largest", () => {
+    const t = [{ address: "0xa", totalUsd: 3 }, { address: "0xb", totalUsd: 2 }, { address: "0xc", totalUsd: 1 }];
+    expect(fillWallets([], t, 2, ["0xa"])).toEqual(["0xb", "0xc"]);
+  });
+});
